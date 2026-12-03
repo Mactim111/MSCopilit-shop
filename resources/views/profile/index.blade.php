@@ -147,15 +147,16 @@
     </main>
 </div>
 
-<div class="fixed inset-0 z-[1300] {{ $errors->has('phone') ? 'flex' : 'hidden' }} items-center justify-center bg-[#231f20bf] px-4 py-4"
+<div class="fixed inset-0 z-[1300] {{ $errors->has('phone') || session('phone_change_step') === 'phone' ? 'flex' : 'hidden' }} items-center justify-center bg-[#231f20bf] px-4 py-4"
         role="dialog" aria-modal="true" aria-labelledby="change-phone-title"
-        aria-hidden="{{ $errors->has('phone') ? 'false' : 'true' }}"
-        data-contact-modal="phone" data-open-on-load="{{ $errors->has('phone') ? 'true' : 'false' }}">
-    <form action="{{ route('profile.phone.update') }}" method="POST"
+        aria-hidden="{{ $errors->has('phone') || session('phone_change_step') === 'phone' ? 'false' : 'true' }}"
+        data-contact-modal="phone"
+        data-open-on-load="{{ $errors->has('phone') || session('phone_change_step') === 'phone' ? 'true' : 'false' }}">
+    <form action="{{ route('profile.phone.update') }}" method="POST" novalidate
             class="relative w-full max-w-[415px] rounded-[10px] bg-white px-6 py-8 text-left sm:px-[50px]"
             data-contact-form="phone">
         @csrf
-        <button type="button" data-contact-modal-close aria-label="Закрыть окно"
+        <button type="submit" form="cancel-phone-change-form" data-contact-modal-close aria-label="Закрыть окно"
                 class="absolute right-[10px] top-[10px] flex h-[31px] w-[31px] cursor-pointer items-center justify-center text-[#231f20] hover:text-[#dc092e]">
             <svg class="h-[26.6px] w-[26.6px]" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="1.5"/>
@@ -170,17 +171,21 @@
                     Телефон <span class="font-bold text-[#dc092e]">*</span>
                 </label>
                 <input id="change-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"
-                        value="{{ old('phone') }}" placeholder="+375 (__) ___-__-__"
+                        value="{{ old('phone', $phoneChangeVerification?->phone) }}" placeholder="+375 (__) ___-__-__"
                         maxlength="19" required
                         pattern="\+375 \([0-9]{2}\) [0-9]{3}-[0-9]{2}-[0-9]{2}"
-                        class="h-[50px] w-full rounded-[10px] border border-[#bdbbbc] bg-white px-4 text-left text-[14px] text-[#231f20] outline-none transition-colors placeholder:text-[#bdbbbc] focus:border-[#231f20]"
-                        data-contact-input="phone">
+                        class="h-[50px] w-full rounded-[10px] border {{ $errors->has('phone') ? 'border-[#dc092e]' : 'border-[#bdbbbc]' }} bg-white px-4 text-left text-[14px] text-[#231f20] outline-none transition-colors placeholder:text-[#bdbbbc] focus:border-[#231f20]"
+                        data-contact-input="phone"
+                        data-server-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}"
+                        aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}">
+                <p class="mt-1 text-[15px] leading-5 text-[#dc092e] {{ $errors->has('phone') ? '' : 'hidden' }}"
+                        role="alert" data-contact-error="phone">{{ $errors->first('phone') }}</p>
             </div>
             <div class="mt-2">
                 <button type="submit" disabled
                         class="h-[50px] w-full cursor-not-allowed rounded-[10px] border border-[#bdbbbc] bg-[#bdbbbc] text-center text-[15px] font-semibold text-white transition-colors duration-200 disabled:cursor-not-allowed enabled:cursor-pointer enabled:hover:bg-[#a80723]"
                         data-contact-submit>
-                    OK
+                    Получить код
                 </button>
                 <p class="mt-6 text-[14px] text-[#231f20]">
                     <span class="font-bold text-[#dc092e]">*</span>
@@ -191,6 +196,14 @@
     </form>
 </div>
 
+<form id="cancel-phone-change-form" action="{{ route('profile.phone.cancel') }}" method="POST"
+        class="hidden" data-cancel-contact-form="phone">
+    @csrf
+</form>
+
+@include('profile.partials.phone-change-code-modal')
+@include('profile.partials.phone-change-success-modal')
+
 <div class="fixed inset-0 z-[1300] {{ $errors->has('email') ? 'flex' : 'hidden' }} items-center justify-center bg-[#231f20bf] px-4 py-4"
         role="dialog" aria-modal="true" aria-labelledby="change-email-title"
         aria-hidden="{{ $errors->has('email') ? 'false' : 'true' }}"
@@ -199,7 +212,7 @@
             class="relative w-full max-w-[512px] rounded-[10px] bg-white px-6 py-8 text-left sm:px-[50px]"
             data-contact-form="email">
         @csrf
-        <button type="button" data-contact-modal-close aria-label="Закрыть окно"
+        <button type="submit" form="cancel-email-change-form" data-contact-modal-close aria-label="Закрыть окно"
                 class="absolute right-[10px] top-[10px] flex h-[31px] w-[31px] cursor-pointer items-center justify-center text-[#231f20] hover:text-[#dc092e]">
             <svg class="h-[26.6px] w-[26.6px]" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="1.5"/>
@@ -207,12 +220,15 @@
         </button>
         <div class="flex flex-col gap-6">
             <div>
-                <h2 id="change-email-title" class="mb-5 pr-8 text-[24px] font-bold text-nowrap text-[#231f20]">
+                <h2 id="change-email-title" class="pr-8 text-[24px] font-bold text-nowrap text-[#231f20] text-center">
                     Привязать новый Email
                 </h2>
             </div>
+            <div class="text-3.75 text-left text-[#231f20]">
+                Внесите адрес электронной почты, чтобы узнавать о снижении цены на любимые товары, новинках, персональных скидках и начислении бонусов.
+            </div>
             <div>
-                <label for="change-email" class="mb-2 block text-[15px] text-[#231f20]">
+                <label for="change-email" class="mb-1 block text-[15px] text-[#231f20]">
                     Email <span class="font-bold text-[#dc092e]">*</span>
                 </label>
                 <input id="change-email" name="email" type="email" inputmode="email" autocomplete="email"
@@ -239,6 +255,11 @@
         </div>
     </form>
 </div>
+
+<form id="cancel-email-change-form" action="{{ route('profile.email.cancel') }}" method="POST"
+        class="hidden" data-cancel-contact-form="email">
+    @csrf
+</form>
 
 @include('profile.partials.email-change-code-modal')
 @include('profile.partials.email-change-success-modal')

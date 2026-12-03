@@ -75,10 +75,21 @@ Route::get('/thanks/{order}', [OrderController::class, 'thanks'])->name('orders.
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile');
     Route::post('/profile', [ProfileController::class, 'updateProfile'])->name('profile.update');
-    Route::post('/profile/phone', [ProfileController::class, 'updatePhone'])->name('profile.phone.update');
+    Route::post('/profile/phone', [ProfileController::class, 'updatePhone'])
+        ->name('profile.phone.update');
+    Route::post('/profile/phone/resend', [ProfileController::class, 'resendPhoneChangeCode'])
+        ->name('profile.phone.resend');
+    Route::post('/profile/phone/cancel', [ProfileController::class, 'cancelPhoneChange'])
+        ->name('profile.phone.cancel');
+    Route::post('/profile/phone/verify', [ProfileController::class, 'verifyPhoneChange'])
+        ->name('profile.phone.verify')
+        ->middleware('throttle:10,1');
     Route::post('/profile/email', [ProfileController::class, 'updateEmail'])
-        ->name('profile.email.update')
-        ->middleware('throttle:5,1');
+        ->name('profile.email.update');
+    Route::post('/profile/email/resend', [ProfileController::class, 'resendEmailChangeCode'])
+        ->name('profile.email.resend');
+    Route::post('/profile/email/cancel', [ProfileController::class, 'cancelEmailChange'])
+        ->name('profile.email.cancel');
     Route::post('/profile/email/verify', [ProfileController::class, 'verifyEmailChange'])
         ->name('profile.email.verify')
         ->middleware('throttle:10,1');

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class ProfileEmailChangeTest extends TestCase
@@ -60,17 +61,18 @@ class ProfileEmailChangeTest extends TestCase
             ->assertRedirect(route('profile'))
             ->assertSessionHas('email_change_step', 'code');
 
-        $this->get(route('profile'))
-            ->assertOk()
-            ->assertSee('Введите код из email')
-            ->assertSee('data-email-change-code-modal', false);
+        $this->from(route('profile'))
+            ->post(route('profile.email.resend'))
+            ->assertRedirect(route('profile'))
+            ->assertSessionHas(
+                'email_change_resend_error',
+                'Новый код можно запросить не чаще одного раза в 60 секунд.'
+            );
 
         $this->from(route('profile'))
             ->post(route('profile.email.update'), ['email' => $newEmail])
             ->assertRedirect(route('profile'))
-            ->assertSessionHasErrors([
-                'email' => 'Новый код можно запросить не чаще одного раза в 60 секунд.',
-            ]);
+            ->assertSessionHas('email_change_step', 'code');
 
         $this->assertSame($user->email, $user->fresh()->email);
         $this->assertDatabaseHas('email_change_verifications', [
@@ -82,6 +84,71 @@ class ProfileEmailChangeTest extends TestCase
             return $mail->hasTo($newEmail) && preg_match('/^\d{4}$/', $mail->code) === 1;
         });
         Mail::assertSent(EmailChangeCode::class, 1);
+    }
+
+    public function test_changing_pending_email_sends_a_new_code_before_the_old_cooldown_ends(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('profile'))
+            ->post(route('profile.email.update'), ['email' => 'first-address@example.com']);
+        $verification = EmailChangeVerification::where('user_id', $user->id)->firstOrFail();
+        $oldCodeHash = $verification->code_hash;
+
+        $this->from(route('profile'))
+            ->post(route('profile.email.update'), ['email' => 'second-address@example.com'])
+            ->assertRedirect(route('profile'))
+            ->assertSessionHas('email_change_step', 'code');
+
+        $verification->refresh();
+        $this->assertSame('second-address@example.com', $verification->email);
+        $this->assertNotSame($oldCodeHash, $verification->code_hash);
+        $this->assertTrue($verification->resend_available_at->isFuture());
+        Mail::assertSent(EmailChangeCode::class, 2);
+    }
+
+    public function test_email_code_request_limit_returns_to_the_form_instead_of_http_429(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create();
+        $rateLimitKey = 'profile-email-code:' . $user->id;
+        RateLimiter::clear($rateLimitKey);
+
+        for ($number = 10; $number < 15; $number++) {
+            $this->actingAs($user)
+                ->from(route('profile'))
+                ->post(route('profile.email.update'), ['email' => "new-{$number}@example.com"])
+                ->assertRedirect(route('profile'))
+                ->assertSessionHas('email_change_step', 'code');
+        }
+
+        $response = $this->from(route('profile'))
+            ->post(route('profile.email.update'), ['email' => 'new-15@example.com']);
+
+        $response->assertStatus(302)
+            ->assertRedirect(route('profile'))
+            ->assertSessionHasErrors('email')
+            ->assertSessionHas('email_change_step', 'email');
+        $this->assertSame(5, RateLimiter::attempts($rateLimitKey));
+        Mail::assertSent(EmailChangeCode::class, 5);
+    }
+
+    public function test_cancelling_email_change_discards_the_pending_address(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('profile'))
+            ->post(route('profile.email.update'), ['email' => 'cancel-address@example.com']);
+
+        $this->from(route('profile'))
+            ->post(route('profile.email.cancel'))
+            ->assertRedirect(route('profile'));
+
+        $this->assertDatabaseMissing('email_change_verifications', ['user_id' => $user->id]);
     }
 
     public function test_email_is_updated_and_marked_verified_only_after_correct_code(): void
@@ -195,7 +262,7 @@ class ProfileEmailChangeTest extends TestCase
         $this->assertDatabaseMissing('email_change_verifications', ['user_id' => $user->id]);
     }
 
-    public function test_five_wrong_codes_exhaust_attempts_and_a_resend_resets_them(): void
+    public function test_three_wrong_codes_exhaust_attempts_and_a_resend_resets_them(): void
     {
         Mail::fake();
         $user = User::factory()->create();
@@ -216,14 +283,15 @@ class ProfileEmailChangeTest extends TestCase
         });
         $wrongCode = $code === '0000' ? '0001' : '0000';
 
-        for ($attempt = 1; $attempt <= 5; $attempt++) {
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
             $response = $this->from(route('profile'))
                 ->post(route('profile.email.verify'), ['code' => $wrongCode]);
         }
 
         $response->assertRedirect(route('profile'))
-            ->assertSessionHasErrors(['code' => 'Вы исчерпали лимит попыток верификации.']);
-        $this->assertSame(5, EmailChangeVerification::where('user_id', $user->id)->value('attempts'));
+            ->assertSessionHasErrors(['code' => 'Вы исчерпали лимит попыток верификации.'])
+            ->assertSessionHas('email_change_attempts_exhausted', true);
+        $this->assertSame(3, EmailChangeVerification::where('user_id', $user->id)->value('attempts'));
 
         $this->from(route('profile'))
             ->post(route('profile.email.verify'), ['code' => $code])
@@ -234,7 +302,7 @@ class ProfileEmailChangeTest extends TestCase
         $verification->update(['resend_available_at' => now()->subSecond()]);
 
         $this->from(route('profile'))
-            ->post(route('profile.email.update'), ['email' => $newEmail])
+            ->post(route('profile.email.resend'))
             ->assertRedirect(route('profile'))
             ->assertSessionHas('email_change_step', 'code');
 

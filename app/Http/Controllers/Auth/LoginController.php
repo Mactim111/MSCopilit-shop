@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\EmailChangeVerification;
+use App\Models\PhoneChangeVerification;
 use App\Services\CartService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -95,6 +97,12 @@ class LoginController extends Controller
 
     public function logout(Request $request)
     {
+        $userId = Auth::id();
+        if ($userId !== null) {
+            EmailChangeVerification::query()->where('user_id', $userId)->delete();
+            PhoneChangeVerification::query()->where('user_id', $userId)->delete();
+        }
+
         $previousUrl = url()->previous();
         $previousParts = parse_url($previousUrl);
         $previousHost = $previousParts['host'] ?? null;

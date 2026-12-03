@@ -605,6 +605,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const contactModals = [...document.querySelectorAll('[data-contact-modal]')];
         const emailChangeCodeModal = document.querySelector('[data-email-change-code-modal]');
         const emailChangeSuccessModal = document.querySelector('[data-email-change-success-modal]');
+        const phoneChangeCodeModal = document.querySelector('[data-phone-change-code-modal]');
+        const phoneChangeSuccessModal = document.querySelector('[data-phone-change-success-modal]');
+        const profileModals = [
+            ...contactModals,
+            emailChangeCodeModal,
+            emailChangeSuccessModal,
+            phoneChangeCodeModal,
+            phoneChangeSuccessModal,
+            profileSuccessModal,
+        ].filter(Boolean);
         const birthdayInput = profileForm?.querySelector('[data-birthday-input]');
         const birthdayClearButton = profileForm?.querySelector('[data-birthday-clear]');
         const tabLinks = [...document.querySelectorAll('[data-profile-tab]')];
@@ -618,8 +628,8 @@ document.addEventListener('DOMContentLoaded', () => {
         let calendarMode = 'days';
         let initialProfileState = null;
 
-        const setContactSubmitState = (form, isValid) => {
-            const button = form.querySelector('[data-contact-submit]');
+        const setContactSubmitState = (form, isValid, targetButton = null) => {
+            const button = targetButton || form?.querySelector('[data-contact-submit]');
             if (!button) return;
 
             button.disabled = !isValid;
@@ -818,20 +828,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
         const updateProfileModalScrollLock = () => {
-            const modals = [
-                ...contactModals,
-                emailChangeCodeModal,
-                emailChangeSuccessModal,
-                profileSuccessModal,
-            ];
             document.body.classList.toggle(
                 'overflow-hidden',
-                modals.some(modal => modal && !modal.classList.contains('hidden')),
+                profileModals.some(modal => !modal.classList.contains('hidden')),
             );
         };
 
         const setModalVisibility = (modal, isVisible) => {
             if (!modal) return;
+            if (isVisible) {
+                profileModals.forEach(otherModal => {
+                    if (otherModal === modal) return;
+                    otherModal.classList.add('hidden');
+                    otherModal.classList.remove('flex');
+                    otherModal.setAttribute('aria-hidden', 'true');
+                });
+            }
             modal.classList.toggle('hidden', !isVisible);
             modal.classList.toggle('flex', isVisible);
             modal.setAttribute('aria-hidden', isVisible ? 'false' : 'true');
@@ -850,9 +862,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const updateContactInputState = () => {
                 if (type === 'phone') {
                     const isValid = phonePattern.test(input.value);
-                    input.classList.toggle('bg-[#e8f0fe]', isValid);
-                    input.classList.toggle('bg-white', !isValid);
-                    setContactSubmitState(form, isValid);
+                    const isInvalid = serverInvalid || (touched && !isValid);
+                    input.classList.toggle('bg-[#e8f0fe]', isValid && !serverInvalid);
+                    input.classList.toggle('bg-white', !isValid || serverInvalid);
+                    input.classList.toggle('border-[#dc092e]', isInvalid && !input.matches(':focus'));
+                    input.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+                    setContactSubmitState(form, isValid && !serverInvalid);
                     return;
                 }
 
@@ -870,6 +885,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 input.addEventListener('input', () => {
                     input.value = formatPhone(input.value);
                     input.setSelectionRange(input.value.length, input.value.length);
+                    if (serverInvalid) {
+                        serverInvalid = false;
+                        input.dataset.serverInvalid = 'false';
+                        if (errorMessage) {
+                            errorMessage.textContent = '';
+                            errorMessage.classList.add('hidden');
+                        }
+                    }
+                    touched = true;
+                    updateContactInputState();
+                });
+                input.addEventListener('focus', () => {
+                    touched = true;
+                    input.classList.remove('border-[#dc092e]');
+                });
+                input.addEventListener('blur', () => {
+                    touched = true;
                     updateContactInputState();
                 });
             } else {
@@ -894,20 +926,36 @@ document.addEventListener('DOMContentLoaded', () => {
                     updateContactInputState();
                 });
             }
-            if (type === 'phone') input.addEventListener('input', updateContactInputState);
             input.addEventListener('change', updateContactInputState);
             updateContactInputState();
 
-            const closeContactModal = () => {
+            if (type === 'phone' || type === 'email') {
+                form.addEventListener('submit', event => {
+                    const pendingValue = type === 'phone'
+                        ? phoneChangeCodeModal?.dataset.resendPhone || ''
+                        : emailChangeCodeModal?.dataset.resendEmail || '';
+                    const normalizeValue = value => type === 'phone'
+                        ? value.replace(/\D/g, '')
+                        : value.trim().toLowerCase();
+                    if (!pendingValue || normalizeValue(input.value) !== normalizeValue(pendingValue)) return;
+
+                    event.preventDefault();
+                    setModalVisibility(type === 'phone' ? phoneChangeCodeModal : emailChangeCodeModal, true);
+                });
+            }
+
+            const cancelContactFlow = () => {
+                const cancelForm = document.querySelector(`[data-cancel-contact-form="${type}"]`);
+                if (cancelForm) {
+                    cancelForm.requestSubmit();
+                    return;
+                }
+
                 setModalVisibility(modal, false);
             };
 
-            modal.querySelector('[data-contact-modal-close]')?.addEventListener('click', closeContactModal);
             modal.addEventListener('click', event => {
-                if (event.target === modal) closeContactModal();
-            });
-            modal.addEventListener('keydown', event => {
-                if (event.key === 'Escape') closeContactModal();
+                if (event.target === modal) cancelContactFlow();
             });
 
             if (modal.dataset.openOnLoad === 'true') {
@@ -929,6 +977,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             setModalVisibility(emailChangeCodeModal, false);
+            setModalVisibility(phoneChangeCodeModal, false);
             setModalVisibility(modal, true);
             modal.querySelector('input')?.focus();
         };
@@ -941,8 +990,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         document.addEventListener('keydown', event => {
             if (event.key !== 'Escape') return;
+            if (phoneChangeSuccessModal && !phoneChangeSuccessModal.classList.contains('hidden')) {
+                phoneChangeSuccessModal.querySelector('[data-phone-change-success-close]')?.click();
+                return;
+            }
             if (emailChangeSuccessModal && !emailChangeSuccessModal.classList.contains('hidden')) {
                 emailChangeSuccessModal.querySelector('[data-email-change-success-close]')?.click();
+                return;
+            }
+            if (phoneChangeCodeModal && !phoneChangeCodeModal.classList.contains('hidden')) {
+                phoneChangeCodeModal.querySelector('[data-phone-change-code-close]')?.click();
                 return;
             }
             if (emailChangeCodeModal && !emailChangeCodeModal.classList.contains('hidden')) {
@@ -953,15 +1010,31 @@ document.addEventListener('DOMContentLoaded', () => {
             activeModal?.querySelector('[data-contact-modal-close]')?.click();
         });
 
-        if (emailChangeCodeModal) {
-            const codeForm = emailChangeCodeModal.querySelector('form');
-            const codeInput = emailChangeCodeModal.querySelector('[data-email-change-code]');
-            const codeSubmit = emailChangeCodeModal.querySelector('[data-email-code-submit]');
-            const codeError = emailChangeCodeModal.querySelector('[data-email-code-error]');
-            const codeWrap = emailChangeCodeModal.querySelector('[data-email-code-wrap]');
-            const countdown = emailChangeCodeModal.querySelector('[data-email-code-countdown]');
-            const countdownValue = emailChangeCodeModal.querySelector('[data-email-code-countdown-value]');
-            const resendLink = emailChangeCodeModal.querySelector('[data-email-code-resend]');
+        const setupCodeModal = ({
+            modal,
+            formSelector,
+            inputSelector,
+            submitSelector,
+            errorSelector,
+            wrapSelector,
+            countdownSelector,
+            countdownValueSelector,
+            resendSelector,
+            editSelector,
+            attemptsExhausted,
+            resendAtAttribute,
+            editType,
+        }) => {
+            if (!modal) return;
+
+            const codeForm = modal.querySelector(formSelector);
+            const codeInput = modal.querySelector(inputSelector);
+            const codeSubmit = modal.querySelector(submitSelector);
+            const codeError = modal.querySelector(errorSelector);
+            const codeWrap = modal.querySelector(wrapSelector);
+            const countdown = modal.querySelector(countdownSelector);
+            const countdownValue = modal.querySelector(countdownValueSelector);
+            const resendLink = modal.querySelector(resendSelector);
             let hasCodeError = Boolean(codeError?.textContent.trim());
 
             const updateCodeVisualState = () => {
@@ -992,54 +1065,63 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const updateCodeSubmitState = () => {
                 if (!codeInput || !codeSubmit) return;
-                setContactSubmitState(codeForm, /^\d{4}$/.test(codeInput.value));
+                const isValid = /^\d{4}$/.test(codeInput.value) && !attemptsExhausted;
+                setContactSubmitState(codeForm, isValid, codeSubmit);
             };
 
             if (codeInput) {
                 codeInput.addEventListener('input', () => {
+                    codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 4);
                     if (hasCodeError) {
                         hasCodeError = false;
                         if (codeError) codeError.textContent = '';
                     }
                     updateCodeVisualState();
                     updateCodeSubmitState();
+                    updateResendCountdown();
                 });
                 codeInput.addEventListener('focus', updateCodeVisualState);
                 codeInput.addEventListener('blur', updateCodeVisualState);
             }
 
             codeForm?.addEventListener('submit', event => {
-                if (/^\d{4}$/.test(codeInput?.value || '')) return;
+                if (/^\d{4}$/.test(codeInput?.value || '') && !attemptsExhausted) return;
                 event.preventDefault();
-                hasCodeError = true;
-                if (codeError) codeError.textContent = 'Код должен состоять из 4 цифр.';
+                if (!hasCodeError && !attemptsExhausted) {
+                    hasCodeError = true;
+                    if (codeError) codeError.textContent = 'Код должен состоять из 4 цифр.';
+                }
                 updateCodeVisualState();
+                updateCodeSubmitState();
             });
 
             const updateResendCountdown = () => {
-                const resendAt = Number(emailChangeCodeModal.dataset.resendAt || 0);
+                const resendAt = Number(modal.dataset[resendAtAttribute] || 0);
                 const secondsLeft = Math.max(0, Math.ceil(resendAt - Date.now() / 1000));
                 const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
                 const seconds = String(secondsLeft % 60).padStart(2, '0');
-                const mustClearCode = emailChangeCodeModal.dataset.attemptsExhausted === 'true';
-                const canRequestNewCode = secondsLeft === 0 && (!mustClearCode || !codeInput?.value);
+                const canRequestNewCode = secondsLeft === 0;
 
                 if (countdownValue) countdownValue.textContent = `${minutes}:${seconds}`;
                 countdown?.classList.toggle('hidden', secondsLeft === 0 || canRequestNewCode);
                 resendLink?.classList.toggle('hidden', !canRequestNewCode);
             };
 
-            resendLink?.addEventListener('click', () => {
-                openContactModal('email', emailChangeCodeModal.dataset.resendEmail || '');
-            });
-            emailChangeCodeModal.querySelector('[data-email-change-edit]')?.addEventListener('click', () => {
-                openContactModal('email', emailChangeCodeModal.dataset.resendEmail || '');
+            modal.querySelector(editSelector)?.addEventListener('click', () => {
+                openContactModal(editType, modal.dataset[editType === 'email' ? 'resendEmail' : 'resendPhone'] || '');
             });
 
-            const closeCodeModal = () => setModalVisibility(emailChangeCodeModal, false);
-            emailChangeCodeModal.querySelector('[data-email-change-code-close]')?.addEventListener('click', closeCodeModal);
-            emailChangeCodeModal.addEventListener('click', event => {
-                if (event.target === emailChangeCodeModal) closeCodeModal();
+            const cancelCodeFlow = () => {
+                const cancelForm = document.querySelector(`[data-cancel-contact-form="${editType}"]`);
+                if (cancelForm) {
+                    cancelForm.requestSubmit();
+                    return;
+                }
+
+                setModalVisibility(modal, false);
+            };
+            modal.addEventListener('click', event => {
+                if (event.target === modal) cancelCodeFlow();
             });
 
             updateCodeVisualState();
@@ -1047,12 +1129,44 @@ document.addEventListener('DOMContentLoaded', () => {
             updateResendCountdown();
             window.setInterval(updateResendCountdown, 1000);
 
-            if (emailChangeCodeModal.dataset.openOnLoad === 'true') {
-                setModalVisibility(emailChangeCodeModal, true);
-                if (!hasCodeError) codeInput?.focus();
+            if (modal.dataset.openOnLoad === 'true') {
+                setModalVisibility(modal, true);
+                if (!hasCodeError && !attemptsExhausted) codeInput?.focus();
                 updateCodeVisualState();
             }
-        }
+        };
+
+        setupCodeModal({
+            modal: emailChangeCodeModal,
+            formSelector: '#email-change-verify-form',
+            inputSelector: '[data-email-change-code]',
+            submitSelector: '[data-email-code-submit]',
+            errorSelector: '[data-email-code-error]',
+            wrapSelector: '[data-email-code-wrap]',
+            countdownSelector: '[data-email-code-countdown]',
+            countdownValueSelector: '[data-email-code-countdown-value]',
+            resendSelector: '[data-email-code-resend]',
+            editSelector: '[data-email-change-edit]',
+            attemptsExhausted: emailChangeCodeModal?.dataset.attemptsExhausted === 'true',
+            resendAtAttribute: 'resendAt',
+            editType: 'email',
+        });
+
+        setupCodeModal({
+            modal: phoneChangeCodeModal,
+            formSelector: '#phone-change-verify-form',
+            inputSelector: '[data-phone-change-code]',
+            submitSelector: '[data-phone-code-submit]',
+            errorSelector: '[data-phone-code-error]',
+            wrapSelector: '[data-phone-code-wrap]',
+            countdownSelector: '[data-phone-code-countdown]',
+            countdownValueSelector: '[data-phone-code-countdown-value]',
+            resendSelector: '[data-phone-code-resend]',
+            editSelector: '[data-phone-change-edit]',
+            attemptsExhausted: phoneChangeCodeModal?.dataset.attemptsExhausted === 'true',
+            resendAtAttribute: 'resendAt',
+            editType: 'phone',
+        });
 
         if (emailChangeSuccessModal) {
             const closeSuccessModal = () => setModalVisibility(emailChangeSuccessModal, false);
@@ -1063,7 +1177,20 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (!emailChangeSuccessModal.classList.contains('hidden')) {
-                updateProfileModalScrollLock();
+                setModalVisibility(emailChangeSuccessModal, true);
+            }
+
+            if (phoneChangeSuccessModal) {
+                const closeSuccessModal = () => setModalVisibility(phoneChangeSuccessModal, false);
+                phoneChangeSuccessModal.querySelectorAll('[data-phone-change-success-close]')
+                    .forEach(button => button.addEventListener('click', closeSuccessModal));
+                phoneChangeSuccessModal.addEventListener('click', event => {
+                    if (event.target === phoneChangeSuccessModal) closeSuccessModal();
+                });
+
+                if (!phoneChangeSuccessModal.classList.contains('hidden')) {
+                    setModalVisibility(phoneChangeSuccessModal, true);
+                }
             }
         }
 

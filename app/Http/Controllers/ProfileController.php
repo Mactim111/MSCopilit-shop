@@ -6,6 +6,7 @@ use App\Mail\EmailChangeCode;
 use App\Models\Address;
 use App\Models\EmailChangeVerification;
 use App\Models\Order;
+use App\Models\PhoneChangeVerification;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -13,13 +14,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
+    private const MAX_CONTACT_CODE_ATTEMPTS = 3;
+    private const MAX_PHONE_CODE_REQUESTS_PER_MINUTE = 5;
+    private const MAX_EMAIL_CODE_REQUESTS_PER_MINUTE = 5;
+
     public function index()
     {
         $user = Auth::user();
@@ -27,6 +34,9 @@ class ProfileController extends Controller
         return view('profile.index', [
             'user' => $user,
             'emailChangeVerification' => EmailChangeVerification::query()
+                ->where('user_id', $user->id)
+                ->first(),
+            'phoneChangeVerification' => PhoneChangeVerification::query()
                 ->where('user_id', $user->id)
                 ->first(),
         ]);
@@ -63,13 +73,268 @@ class ProfileController extends Controller
 
     public function updatePhone(Request $request)
     {
-        $data = $request->validate([
+        $user = Auth::user();
+        $phoneDigits = preg_replace('/\D+/', '', (string) $request->input('phone'));
+        $phone = preg_match('/^375\d{9}$/', $phoneDigits) === 1
+            ? sprintf(
+                '+375 (%s) %s-%s-%s',
+                substr($phoneDigits, 3, 2),
+                substr($phoneDigits, 5, 3),
+                substr($phoneDigits, 8, 2),
+                substr($phoneDigits, 10, 2),
+            )
+            : (string) $request->input('phone');
+        $request->merge(['phone' => $phone]);
+
+        $validator = Validator::make($request->all(), [
             'phone' => ['required', 'regex:/^\+375 \(\d{2}\) \d{3}-\d{2}-\d{2}$/'],
+        ], [
+            'phone.required' => 'Введите номер телефона.',
+            'phone.regex' => 'Введите корректный номер телефона.',
         ]);
 
-        Auth::user()->update(['phone' => $data['phone']]);
+        if ($validator->fails()) {
+            return back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('phone_change_step', 'phone');
+        }
 
-        return back()->with('success', 'Номер телефона успешно обновлён.');
+        $phone = $validator->validated()['phone'];
+        if ($this->phoneIsUsedByAnotherUser($phone, $user->id)) {
+            return back()
+                ->withErrors(['phone' => 'Номер телефона уже занят'])
+                ->withInput()
+                ->with('phone_change_step', 'phone');
+        }
+
+        if ($this->phoneDigits($phone) === $this->phoneDigits($user->phone)) {
+            return back()
+                ->withErrors(['phone' => 'Этот номер телефона уже привязан к аккаунту.'])
+                ->withInput()
+                ->with('phone_change_step', 'phone');
+        }
+
+        $existingVerification = PhoneChangeVerification::query()
+            ->where('user_id', $user->id)
+            ->first();
+
+        if ($existingVerification && $this->phoneDigits($existingVerification->phone) === $this->phoneDigits($phone)) {
+            return back()->with('phone_change_step', 'code');
+        }
+
+        $rateLimitKey = 'profile-phone-code:' . $user->id;
+        if (RateLimiter::tooManyAttempts($rateLimitKey, self::MAX_PHONE_CODE_REQUESTS_PER_MINUTE)) {
+            $retryAfter = RateLimiter::availableIn($rateLimitKey);
+
+            return back()
+                ->withErrors([
+                    'phone' => "Слишком много запросов кода. Попробуйте снова через {$retryAfter} сек.",
+                ])
+                ->withInput()
+                ->with('phone_change_step', 'phone');
+        }
+
+        $code = '';
+        $verification = $this->issuePhoneChangeCode($user, $phone, $code, true);
+
+        if ($verification === false) {
+            return back()
+                ->withErrors(['phone' => 'Новый код можно запросить не чаще одного раза в 60 секунд.'])
+                ->withInput()
+                ->with('phone_change_step', 'phone');
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
+
+        Log::info('Phone verification code: ' . $code, [
+            'user_id' => $user->id,
+            'phone' => $phone,
+        ]);
+
+        return back()->with('phone_change_step', 'code');
+    }
+
+    public function resendPhoneChangeCode()
+    {
+        $user = Auth::user();
+        $verification = PhoneChangeVerification::query()
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$verification) {
+            return back()
+                ->withErrors(['phone' => 'Сначала укажите новый номер телефона.'])
+                ->with('phone_change_step', 'phone');
+        }
+
+        $rateLimitKey = 'profile-phone-code:' . $user->id;
+        if (RateLimiter::tooManyAttempts($rateLimitKey, self::MAX_PHONE_CODE_REQUESTS_PER_MINUTE)) {
+            $retryAfter = RateLimiter::availableIn($rateLimitKey);
+
+            return back()
+                ->with('phone_change_resend_error', "Слишком много запросов кода. Попробуйте снова через {$retryAfter} сек.")
+                ->with('phone_change_step', 'code');
+        }
+
+        $code = '';
+        $verification = $this->issuePhoneChangeCode($user, $verification->phone, $code);
+
+        if ($verification === false) {
+            return back()
+                ->with('phone_change_resend_error', 'Новый код можно запросить не чаще одного раза в 60 секунд.')
+                ->with('phone_change_step', 'code');
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
+
+        Log::info('Phone verification code: ' . $code, [
+            'user_id' => $user->id,
+            'phone' => $verification->phone,
+        ]);
+
+        return back()->with('phone_change_step', 'code');
+    }
+
+    private function issuePhoneChangeCode(
+        User $user,
+        string $phone,
+        string &$code,
+        bool $ignoreCooldown = false
+    ): PhoneChangeVerification|false
+    {
+        return DB::transaction(function () use ($user, $phone, &$code, $ignoreCooldown): PhoneChangeVerification|false {
+            $existing = PhoneChangeVerification::query()
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$ignoreCooldown && $existing && $existing->resend_available_at->isFuture()) {
+                return false;
+            }
+
+            $code = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+
+            return PhoneChangeVerification::query()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'phone' => $phone,
+                    'code_hash' => Hash::make($code),
+                    'expires_at' => now()->addMinutes(10),
+                    'resend_available_at' => now()->addSeconds(60),
+                    'attempts' => 0,
+                ]
+            );
+        });
+    }
+
+    public function verifyPhoneChange(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'code' => ['required', 'regex:/^\d{4}$/'],
+        ], [
+            'code.required' => 'Введите код из сообщения.',
+            'code.regex' => 'Код должен состоять из 4 цифр.',
+        ]);
+
+        if ($validator->fails()) {
+            return back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('phone_change_step', 'code');
+        }
+
+        $userId = Auth::id();
+        $code = $validator->validated()['code'];
+        $result = DB::transaction(function () use ($userId, $code): array {
+            $verification = PhoneChangeVerification::query()
+                ->where('user_id', $userId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$verification || $verification->expires_at->isPast()) {
+                return ['error' => 'Срок действия кода истёк. Запросите новый код.'];
+            }
+
+            if ($verification->attempts >= self::MAX_CONTACT_CODE_ATTEMPTS) {
+                return ['error' => 'Вы исчерпали лимит попыток верификации.', 'exhausted' => true];
+            }
+
+            if (!Hash::check($code, $verification->code_hash)) {
+                $verification->increment('attempts');
+                $remainingAttempts = self::MAX_CONTACT_CODE_ATTEMPTS - $verification->attempts;
+
+                return [
+                    'error' => $remainingAttempts > 0
+                        ? "Код не совпал. Осталось попыток: {$remainingAttempts}"
+                        : 'Вы исчерпали лимит попыток верификации.',
+                    'exhausted' => $remainingAttempts === 0,
+                ];
+            }
+
+            $user = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+            if ($this->phoneIsUsedByAnotherUser($verification->phone, $userId)) {
+                $verification->delete();
+
+                return ['phone_error' => 'Номер телефона уже занят', 'phone' => $verification->phone];
+            }
+
+            $user->update(['phone' => $verification->phone]);
+            $verification->delete();
+
+            return ['success' => true];
+        });
+
+        if (isset($result['phone_error'])) {
+            return back()
+                ->withErrors(['phone' => $result['phone_error']])
+                ->withInput(['phone' => $result['phone']])
+                ->with('phone_change_step', 'phone');
+        }
+
+        if (isset($result['error'])) {
+            return back()
+                ->withErrors(['code' => $result['error']])
+                ->withInput(['code' => $code])
+                ->with('phone_change_step', 'code')
+                ->with('phone_change_attempts_exhausted', $result['exhausted'] ?? false);
+        }
+
+        return back()->with('phone_change_success', true);
+    }
+
+    private function phoneDigits(string $phone): string
+    {
+        return preg_replace('/\D+/', '', $phone) ?? '';
+    }
+
+    private function phoneIsUsedByAnotherUser(string $phone, int $userId): bool
+    {
+        return User::query()
+            ->whereRaw(
+                "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, '+', ''), ' ', ''), '(', ''), ')', ''), '-', '') = ?",
+                [$this->phoneDigits($phone)]
+            )
+            ->where('id', '!=', $userId)
+            ->exists();
+    }
+
+    public function cancelPhoneChange()
+    {
+        PhoneChangeVerification::query()
+            ->where('user_id', Auth::id())
+            ->delete();
+
+        return back();
+    }
+
+    public function cancelEmailChange()
+    {
+        EmailChangeVerification::query()
+            ->where('user_id', Auth::id())
+            ->delete();
+
+        return back();
     }
 
     public function updateEmail(Request $request)
@@ -121,14 +386,93 @@ class ProfileController extends Controller
                 ->with('email_change_step', 'email');
         }
 
+        $existingVerification = EmailChangeVerification::query()
+            ->where('user_id', $user->id)
+            ->first();
+
+        if ($existingVerification && strcasecmp($existingVerification->email, $email) === 0) {
+            return back()->with('email_change_step', 'code');
+        }
+
+        $rateLimitKey = 'profile-email-code:' . $user->id;
+        if (RateLimiter::tooManyAttempts($rateLimitKey, self::MAX_EMAIL_CODE_REQUESTS_PER_MINUTE)) {
+            $retryAfter = RateLimiter::availableIn($rateLimitKey);
+
+            return back()
+                ->withErrors([
+                    'email' => "Слишком много запросов кода. Попробуйте снова через {$retryAfter} сек.",
+                ])
+                ->withInput()
+                ->with('email_change_step', 'email');
+        }
+
         $code = '';
-        $verification = DB::transaction(function () use ($user, $email, &$code): EmailChangeVerification|false {
+        $verification = $this->issueEmailChangeCode($user, $email, $code, true);
+
+        if ($verification === false) {
+            return back()
+                ->withErrors(['email' => 'Новый код можно запросить не чаще одного раза в 60 секунд.'])
+                ->withInput()
+                ->with('email_change_step', 'email');
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
+        Mail::to($email)->send(new EmailChangeCode($code));
+
+        return back()->with('email_change_step', 'code');
+    }
+
+    public function resendEmailChangeCode()
+    {
+        $user = Auth::user();
+        $verification = EmailChangeVerification::query()
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$verification) {
+            return back()
+                ->withErrors(['code' => 'Сначала укажите новый email.'])
+                ->with('email_change_step', 'code');
+        }
+
+        $rateLimitKey = 'profile-email-code:' . $user->id;
+        if (RateLimiter::tooManyAttempts($rateLimitKey, self::MAX_EMAIL_CODE_REQUESTS_PER_MINUTE)) {
+            $retryAfter = RateLimiter::availableIn($rateLimitKey);
+
+            return back()
+                ->with('email_change_resend_error', "Слишком много запросов кода. Попробуйте снова через {$retryAfter} сек.")
+                ->with('email_change_step', 'code');
+        }
+
+        $code = '';
+        $verification = $this->issueEmailChangeCode($user, $verification->email, $code);
+
+        if ($verification === false) {
+            return back()
+                ->with('email_change_resend_error', 'Новый код можно запросить не чаще одного раза в 60 секунд.')
+                ->with('email_change_step', 'code');
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
+        Mail::to($verification->email)->send(new EmailChangeCode($code));
+
+        return back()->with('email_change_step', 'code');
+    }
+
+    private function issueEmailChangeCode(
+        User $user,
+        string $email,
+        string &$code,
+        bool $ignoreCooldown = false
+    ): EmailChangeVerification|false
+    {
+        return DB::transaction(function () use ($user, $email, &$code, $ignoreCooldown): EmailChangeVerification|false {
             $existing = EmailChangeVerification::query()
                 ->where('user_id', $user->id)
                 ->lockForUpdate()
                 ->first();
 
-            if ($existing && $existing->resend_available_at->isFuture()) {
+            if (!$ignoreCooldown && $existing && $existing->resend_available_at->isFuture()) {
                 return false;
             }
 
@@ -146,17 +490,6 @@ class ProfileController extends Controller
 
             return $verification;
         });
-
-        if ($verification === false) {
-            return back()
-                ->withErrors(['email' => 'Новый код можно запросить не чаще одного раза в 60 секунд.'])
-                ->withInput()
-                ->with('email_change_step', 'email');
-        }
-
-        Mail::to($email)->send(new EmailChangeCode($code));
-
-        return back()->with('email_change_step', 'code');
     }
 
     public function verifyEmailChange(Request $request)
@@ -187,18 +520,19 @@ class ProfileController extends Controller
                 return ['error' => 'Срок действия кода истёк. Запросите новый код.'];
             }
 
-            if ($verification->attempts >= 5) {
-                return ['error' => 'Вы исчерпали лимит попыток верификации.'];
+            if ($verification->attempts >= self::MAX_CONTACT_CODE_ATTEMPTS) {
+                return ['error' => 'Вы исчерпали лимит попыток верификации.', 'exhausted' => true];
             }
 
             if (!Hash::check($code, $verification->code_hash)) {
                 $verification->increment('attempts');
-                $remainingAttempts = 5 - $verification->attempts;
+                $remainingAttempts = self::MAX_CONTACT_CODE_ATTEMPTS - $verification->attempts;
 
                 return [
                     'error' => $remainingAttempts > 0
                         ? "Код не совпал. Осталось попыток: {$remainingAttempts}"
                         : 'Вы исчерпали лимит попыток верификации.',
+                    'exhausted' => $remainingAttempts === 0,
                 ];
             }
 
@@ -234,7 +568,8 @@ class ProfileController extends Controller
             return back()
                 ->withErrors(['code' => $result['error']])
                 ->withInput(['code' => $code])
-                ->with('email_change_step', 'code');
+                ->with('email_change_step', 'code')
+                ->with('email_change_attempts_exhausted', $result['exhausted'] ?? false);
         }
 
         return back()->with('email_change_success', true);
