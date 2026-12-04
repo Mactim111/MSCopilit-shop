@@ -1,24 +1,32 @@
-<div class="digi-ac__section-main">
-    <div class="digi-ac__set digi-ac__set_main">
-        <div class="digi-ac-block">
-            <div class="digi-ac-block__title digi-ac-block__title_history">
-                История
-                <button class="digi-ac-history-clear-all">
+<div class="grid grid-cols-12 w-[1088px] max-w-full pt-2 pb-3 px-2 mt-10">
+    <div class="col-span-4 flex flex-col w-full">
+        <div class="flex flex-col mb-4">
+            <div class="flex items-center justify-between pr-1 px-4 mb-1">
+                <div class="text-[13px] text-[#8C8C8C]">История</div>
+                <button class="text-[13px] text-[#AAAAAA] cursor-pointer hover:text-[#231f20] transition-all">
                     Очистить
                 </button>
             </div>
             <ul>
                 <li>
-                    <div class="digi__hovered"><button type="button" class=""><svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
+                    <div class="digi__hovered">
+                        <button type="button" class="">
+                            <svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
                                 <use xlink:href="#icon-history"></use>
-                            </svg> <span class="digi-ac-history__text"><b>amd</b></span> <span class="digi-ac-history__clear"><svg width="11" height="11" viewBox="0 0 14 14" xmlns="http://www.w3.org/2000/svg">
+                            </svg> 
+                            <span class="digi-ac-history__text"><b>amd</b></span>
+                            <span class="digi-ac-history__clear">
+                                <svg width="11" height="11" viewBox="0 0 14 14" xmlns="http://www.w3.org/2000/svg">
                                     <use xlink:href="#icon-cross"></use>
-                                </svg></span></button></div>
+                                </svg>
+                            </span>
+                        </button>
+                    </div>
                 </li>
             </ul>
         </div>
         <div class="digi-ac-block">
-            <div class="">Часто ищут</div>
+            <div class="text-[13px] text-[#8C8C8C] py-1 px-4">Часто ищут</div>
             <ul>
                 <li>
                     <div data-hovered-item="query:процессор amd" class=""><button type="button" class=""><svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
@@ -64,7 +72,7 @@
             </ul>
         </div>
     </div>
-    <div class="">
+    <div class="col-span-8">
         <div class="digi-ac-block">
             <div class="">Популярные товары</div>
             <div class="digi-products-grid"><a href="/products/protsessor-amd-ryzen-3-3200g" target="_blank" tabindex="-1" data-id="2179489" class="digi-product digi-product_ac digi-product--desktop">
