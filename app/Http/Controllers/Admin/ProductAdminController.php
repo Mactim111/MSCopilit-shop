@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ProductAdminController extends Controller
 {
@@ -61,7 +62,7 @@ class ProductAdminController extends Controller
     public function create()
     {
         return view('admin.products.create', [
-            'categories' => Category::all()
+            'categories' => $this->selectableSubcategories(),
         ]);
     }
 
@@ -70,7 +71,7 @@ class ProductAdminController extends Controller
         $data = $request->validate([
             'title'       => 'required',
             'description' => 'nullable',
-            'category_id' => 'nullable|exists:categories,id',
+            'category_id' => $this->categorySelectionRules(),
             'brand_id' => 'nullable|exists:categories,id',
         ]);
 
@@ -89,7 +90,7 @@ class ProductAdminController extends Controller
     {
         return view('admin.products.edit', [
             'product'    => $product,
-            'categories' => Category::all()
+            'categories' => $this->selectableSubcategories(),
         ]);
     }
 
@@ -98,7 +99,7 @@ class ProductAdminController extends Controller
         $data = $request->validate([
             'title'       => 'required',
             'description' => 'nullable',
-            'category_id' => 'nullable|exists:categories,id',
+            'category_id' => $this->categorySelectionRules(),
             'brand_id' => 'nullable|exists:categories,id',
         ]);
 
@@ -112,6 +113,41 @@ class ProductAdminController extends Controller
 
 
         return redirect()->route('admin.products.edit', $product)->with('success', 'Товар обновлён');
+    }
+
+    private function selectableSubcategories(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Category::query()
+            ->whereHas('parent.parent', fn ($query) => $query->whereNull('parent_id'))
+            ->whereDoesntHave('children', fn ($query) => $query->withTrashed())
+            ->with('parent.parent')
+            ->orderBy('title')
+            ->get();
+    }
+
+    private function categorySelectionRules(): array
+    {
+        return [
+            'required',
+            'integer',
+            Rule::exists('categories', 'id')->whereNull('deleted_at'),
+            function (string $attribute, mixed $value, \Closure $fail): void {
+                $category = Category::query()->with('parent')->find($value);
+
+                // Товары назначаются только активной конечной подкатегории третьего уровня.
+                $isSubcategory = $category
+                    && $category->parent_id !== null
+                    && $category->parent
+                    && $category->parent->parent_id !== null
+                    && $category->parent->parent
+                    && $category->parent->parent->parent_id === null
+                    && ! $category->children()->withTrashed()->exists();
+
+                if (! $isSubcategory) {
+                    $fail('Выберите активную подкатегорию третьего уровня.');
+                }
+            },
+        ];
     }
 
     // public function destroy(Product $product)

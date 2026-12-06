@@ -43,6 +43,17 @@ class CategoryAdminController extends Controller
 
     public function destroy(Category $category)
     {
+        if (
+            $category->products()->withTrashed()->exists()
+            || $category->pivotProducts()->withTrashed()->exists()
+        ) {
+            return back()->with('error', 'Нельзя удалить категорию, пока к ней привязаны товары.');
+        }
+
+        if ($category->children()->withTrashed()->exists()) {
+            return back()->with('error', 'Сначала удалите или переместите дочерние категории.');
+        }
+
         $category->delete();
         return back()->with('success', 'Категория удалена');
     }

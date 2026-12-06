@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ProductFilterIndex;
 use App\Models\ProductVariant;
 use App\Observers\ProductVariantObserver;
 use Illuminate\Console\Command;
@@ -13,6 +14,9 @@ class RebuildFilterIndex extends Command
 
     public function handle(ProductVariantObserver $observer): int
     {
+        // Убираем строки вариантов, которых больше нет (удалены мягко или массово).
+        ProductFilterIndex::whereNotIn('product_variant_id', ProductVariant::select('id'))->delete();
+        
         $total = ProductVariant::count();
         $this->info("Пересборка индекса: {$total} вариантов...");
         $bar = $this->output->createProgressBar($total);

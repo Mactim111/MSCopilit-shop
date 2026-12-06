@@ -22,14 +22,19 @@
             <input type="number" name="stock" value="{{ old('stock', 0) }}">
         </label><br><br>
 
-        <label>Категория<br>
-            <select name="category_id">
-                <option value="">Без категории</option>
+        <label>Подкатегория<br>
+            <select name="category_id" required>
+                <option value="">Выберите подкатегорию</option>
                 @foreach($categories as $c)
-                    <option value="{{ $c->id }}">{{ $c->title }}</option>
+                    <option value="{{ $c->id }}" @selected(old('category_id') == $c->id)>
+                        {{ $c->parent->parent->title }} / {{ $c->parent->title }} / {{ $c->title }}
+                    </option>
                 @endforeach
             </select>
         </label><br><br>
+        @error('category_id')
+            <p class="mb-4 text-sm text-red-600">{{ $message }}</p>
+        @enderror
 
         <label>Изображение<br>
             <input type="file" name="image">

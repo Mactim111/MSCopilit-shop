@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-class ProductAdminController extends Controller
+class ProductVariantAdminController extends Controller
 {
     // public function index()
     // {
@@ -117,7 +117,7 @@ class ProductAdminController extends Controller
         ]);
     }
 
-    public function update(Request $request, Product $variant)
+    public function update(Request $request, ProductVariant $variant)
     {
         $data = $request->validate([
             'title'       => 'required',
@@ -169,7 +169,7 @@ class ProductAdminController extends Controller
         return redirect()->route('admin.variants.edit', $variant)->with('success', 'Товар обновлён');
     }
 
-    // public function destroy(Product $variant)
+    // public function destroy(ProductVariant $variant)
     // {
     //     // if ($variant->image) {
         //     Storage::disk('public')->delete($variant->image);
