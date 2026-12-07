@@ -10,14 +10,15 @@
             <ul>
                 <li>
                     <div class="digi__hovered">
-                        <button type="button" class="">
-                            <svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
-                                <use xlink:href="#icon-history"></use>
-                            </svg> 
-                            <span class="digi-ac-history__text"><b>amd</b></span>
-                            <span class="digi-ac-history__clear">
-                                <svg width="11" height="11" viewBox="0 0 14 14" xmlns="http://www.w3.org/2000/svg">
-                                    <use xlink:href="#icon-cross"></use>
+                        <button type="button" class="flex justify-between">
+                            <div class="flex">
+                                <span class="mr-2">@include('products.icons.search-icon')</span>
+                                <span class="digi-ac-history__text text-4 font-bold hover:text-[#DC092E] transition-all">amd</span>
+                            </div>
+                            <span class="digi-ac-history__clear cursor-pointer hover:text-[#231f20] transition-all">
+                                <svg class="w-[11px] h-[11px]" fill="none" stroke="currentColor" viewBox="0 0 14 14"
+                                    aria-hidden="true">
+                                    <path stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
                                 </svg>
                             </span>
                         </button>
@@ -25,28 +26,24 @@
                 </li>
             </ul>
         </div>
-        <div class="digi-ac-block">
-            <div class="text-[13px] text-[#8C8C8C] py-1 px-4">Часто ищут</div>
+        <div class="digi-ac-block flex flex-col mb-4">
+            <div class="text-[13px] text-[#8C8C8C] text-left py-1 px-4 mb-1">Часто ищут</div>
             <ul>
                 <li>
-                    <div data-hovered-item="query:процессор amd" class=""><button type="button" class=""><svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
+                    <div data-hovered-item="query:процессор amd" class="">
+                        <button type="button" class="">
+                            <svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" 
+                                fill-rule="evenodd" clip-rule="evenodd" class="">
                                 <use xlink:href="#icon-query"></use>
-                            </svg> <span class="">процессор <b>amd</b></span></button></div>
+                            </svg> 
+                            <span class="">процессор <b>amd</b></span>
+                        </button>
+                    </div>
                 </li>
                 <li>
                     <div data-hovered-item="query:amd ryzen 5 5600" class=""><button type="button" class=""><svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
                                 <use xlink:href="#icon-query"></use>
                             </svg> <span class=""><b>amd</b> ryzen 5 5600</span></button></div>
-                </li>
-                <li>
-                    <div data-hovered-item="query:amd ryzen 7 5700x" class=""><button type="button" class=""><svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
-                                <use xlink:href="#icon-query"></use>
-                            </svg> <span class=""><b>amd</b> ryzen 7 5700x</span></button></div>
-                </li>
-                <li>
-                    <div data-hovered-item="query:процессор amd ryzen 7" class=""><button type="button" class=""><svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
-                                <use xlink:href="#icon-query"></use>
-                            </svg> <span class="">процессор <b>amd</b> ryzen 7</span></button></div>
                 </li>
             </ul>
         </div> <!---->
@@ -60,13 +57,6 @@
                                 <use xlink:href="#icon-category"></use>
                             </svg> <span class="digi-ac-category__name">
                                 Процессоры
-                            </span></a></div>
-                </li>
-                <li>
-                    <div data-hovered-item="category:Жесткие диски, SSD" class="digi__hovered"><a href="/catalog/309-zhestkie-diski-ssd/" class="digi-ac-block__button digi-ac-category"><svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" stroke="" fill="none" fill-rule="evenodd" clip-rule="evenodd" class="">
-                                <use xlink:href="#icon-category"></use>
-                            </svg> <span class="digi-ac-category__name">
-                                Жесткие диски, SSD
                             </span></a></div>
                 </li>
             </ul>
