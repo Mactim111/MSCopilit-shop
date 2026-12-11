@@ -75,12 +75,13 @@ class LoginRedirectTest extends TestCase
     public function test_registration_returns_to_the_page_where_its_modal_was_opened(): void
     {
         Notification::fake();
+        $phone = '+37529' . str_pad((string) random_int(1000000, 9999999), 7, '0', STR_PAD_LEFT);
 
         $this->withSession(['url.intended' => '/cart'])
             ->post(route('register'), [
                 'name' => 'Test',
                 'gender' => 'male',
-                'phone' => '+375291234567',
+                'phone' => $phone,
                 'email' => 'registration-' . uniqid() . '@example.com',
                 'password' => 'password123',
                 'password_confirmation' => 'password123',
@@ -93,12 +94,13 @@ class LoginRedirectTest extends TestCase
     public function test_duplicate_registration_email_is_marked_as_a_server_validation_error(): void
     {
         $existingUser = User::factory()->create();
+        $phone = '+37529' . str_pad((string) random_int(1000000, 9999999), 7, '0', STR_PAD_LEFT);
 
         $this->from(route('home'))
             ->post(route('register'), [
                 'name' => 'Test',
                 'gender' => 'male',
-                'phone' => '+375291234567',
+                'phone' => $phone,
                 'email' => $existingUser->email,
                 'password' => 'password123',
                 'password_confirmation' => 'password123',
@@ -112,6 +114,26 @@ class LoginRedirectTest extends TestCase
             ->assertSee('id="auth-register-email"', false)
             ->assertSee('data-auth-server-invalid', false)
             ->assertSee('data-auth-submit', false);
+    }
+
+    public function test_duplicate_registration_phone_is_marked_as_a_server_validation_error(): void
+    {
+        $phone = '+37529' . str_pad((string) random_int(1000000, 9999999), 7, '0', STR_PAD_LEFT);
+        User::factory()->create(['phone' => $phone]);
+
+        $this->from(route('home'))
+            ->post(route('register'), [
+                'name' => 'Test',
+                'gender' => 'male',
+                'phone' => $phone,
+                'email' => 'unique-registration-' . uniqid() . '@example.com',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+                '_auth_modal' => 'register',
+                '_auth_return_to' => '/',
+            ])
+            ->assertRedirect(route('home'))
+            ->assertSessionHasErrors(['phone']);
     }
 
     public function test_password_reset_link_opens_the_reset_modal_with_its_token(): void

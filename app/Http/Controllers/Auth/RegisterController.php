@@ -22,7 +22,7 @@ class RegisterController extends Controller
             'last_name' => 'nullable|string|max:255',
             'gender' => 'required|in:male,female',
             'birth_date' => 'nullable|date|before_or_equal:today',
-            'phone' => 'required|string|max:50',
+            'phone' => 'required|string|max:50|unique:users,phone',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|min:8|confirmed'
         ]);
