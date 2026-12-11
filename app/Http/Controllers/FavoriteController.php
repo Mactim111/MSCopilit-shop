@@ -25,6 +25,7 @@ class FavoriteController extends Controller
 
         $favoriteVariantsQuery = auth()->user()
             ->favoriteVariants()
+            ->visibleInCatalog()
             ->with(['product.category.parent.parent', 'images', 'labels']);
 
         if ($categoryId) {
@@ -48,7 +49,12 @@ class FavoriteController extends Controller
             ->join('product_variants', 'product_variants.id', '=', 'favorites.product_variant_id')
             ->join('products', 'products.id', '=', 'product_variants.product_id')
             ->join('categories', 'categories.id', '=', 'products.category_id')
+            ->join('categories as parent_categories', 'parent_categories.id', '=', 'categories.parent_id')
+            ->join('categories as root_categories', 'root_categories.id', '=', 'parent_categories.parent_id')
             ->where('favorites.user_id', auth()->id())
+            ->where('categories.is_active', true)
+            ->where('parent_categories.is_active', true)
+            ->where('root_categories.is_active', true)
             ->select('categories.id', 'categories.title', 'categories.slug')
             ->selectRaw('COUNT(favorites.id) as favorite_count')
             ->groupBy('categories.id', 'categories.title', 'categories.slug')

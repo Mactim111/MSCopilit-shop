@@ -32,7 +32,7 @@
                             class="w-full flex items-center justify-between px-5 py-3 text-[15px] hover:border-gray-200 cursor-pointer
                                 hover:shadow-[0_4px_10px_-2px_rgba(0,0,0,0.25)] rounded-lg transition-all duration-150 border border-transparent" data-group="group-{{ $group->id }}">
                             <span class="flex items-center gap-3">
-                                <img src="{{ asset($group->image) }}"
+                                <img src="{{ $group->imageUrl() }}"
                                      class="w-[54px] h-[36px] object-cover rounded"
                                      alt="{{ $group->title }}">
                                 <span>{{ $group->title }}</span>
@@ -59,6 +59,10 @@
                     <h3 class="text-[20px] font-semibold mb-6">{{ $group->title }}</h3>
 
                     <div class="columns-3 gap-10 text-[16px] leading-[1.4]">
+
+                        @if($group->children->isEmpty())
+                            <p class="text-[15px] text-[#6b6b6b]">В этой группе пока нет категорий.</p>
+                        @endif
 
                         @foreach($group->children as $category)
                             <div class="break-inside-avoid mb-6">

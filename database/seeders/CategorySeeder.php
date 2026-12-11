@@ -317,7 +317,8 @@ class CategorySeeder extends Seeder
         ];
 
         foreach ($categories as $category) {
-            Category::create($category);
+            // Existing demo categories remain visible; newly created admin categories start as drafts.
+            Category::create(array_merge($category, ['is_active' => true]));
         }
     }
 }

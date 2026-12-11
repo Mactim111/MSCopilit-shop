@@ -36,6 +36,10 @@ class ProductVariantController extends Controller
         ]);
 
         $product = $variant->product;
+        abort_unless(
+            $variant->is_active && $product?->is_active && $product?->category?->isActiveInCatalogPath(),
+            404
+        );
         $brand   = $product->brand;
 
         // ----------------------------------------------------------------
@@ -73,6 +77,8 @@ class ProductVariantController extends Controller
         $group       = $category?->parent;
 
         $relatedVariants = ProductVariant::available()
+            ->visibleInCatalog()
+            ->where('product_variants.is_active', true)
             ->where('id', '!=', $variant->id)
             ->whereHas('product', fn($q) =>
                 $q->where('category_id', $product->category_id)
@@ -83,6 +89,8 @@ class ProductVariantController extends Controller
 
         // Переменные для слайдеров с карточками вариантов товаров типа Хиты продаж
         $popular_variants = ProductVariant::available()
+            ->visibleInCatalog()
+            ->where('product_variants.is_active', true)
             ->with(['product', 'labels'])
             ->inRandomOrder()
             ->limit(10)

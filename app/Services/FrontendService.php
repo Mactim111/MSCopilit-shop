@@ -30,6 +30,7 @@ class FrontendService
         // Источник: Хиты продаж
         elseif ($section->source_type === 'best_sellers') {
             $data['items'] = \App\Models\ProductVariant::available()
+                ->visibleInCatalog()
                 ->with(['product', 'labels', 'images'])
                 ->withFavoriteState()
                 ->where('is_active', true)
@@ -41,6 +42,7 @@ class FrontendService
         // Источник: Новинки
         elseif ($section->source_type === 'new_arrivals') {
             $data['items'] = \App\Models\ProductVariant::available()
+                ->visibleInCatalog()
                 ->with(['product', 'labels', 'images'])
                 ->withFavoriteState()
                 ->where('is_active', true)
@@ -52,6 +54,7 @@ class FrontendService
         // Источник: Похожие / С этим покупают (только если есть $currentVariant)
         elseif ($section->source_type === 'related' && $currentVariant) {
             $data['items'] = \App\Models\ProductVariant::available()
+                ->visibleInCatalog()
                 ->where('id', '!=', $currentVariant->id)
                 ->whereHas('product', function($q) use ($currentVariant) {
                     // Ищем товары в той же подкатегории
@@ -68,6 +71,7 @@ class FrontendService
         if ($section->type === 'recently_viewed') {
             // Пока для теста берем рандомные варианты, позже заменим на логику из Cookies/Session
             $data['items'] = \App\Models\ProductVariant::available()
+                ->visibleInCatalog()
                 ->with(['product', 'images'])
                 ->withFavoriteState()
                 ->where('is_active', true)

@@ -15,7 +15,11 @@ class Category extends Model
 
     // protected $dates = ['deleted_at']; 
 
-    protected $fillable = ['title', 'slug', 'excerpt', 'image', 'parent_id'];
+    protected $fillable = ['title', 'slug', 'excerpt', 'image', 'parent_id', 'is_active'];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
 
     public function parent()
     {
@@ -79,5 +83,21 @@ class Category extends Model
     public function getRouteKeyName()
     {
         return 'slug';
+    }
+
+    public function isActiveInCatalogPath(): bool
+    {
+        if (!$this->is_active) {
+            return false;
+        }
+
+        if ($this->parent_id === null) {
+            return true;
+        }
+
+        // A child is public only when every category above it is active too.
+        $parent = $this->parent;
+
+        return $parent !== null && $parent->isActiveInCatalogPath();
     }
 }

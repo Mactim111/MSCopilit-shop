@@ -329,6 +329,24 @@ class ProductVariant extends Model
         // Используем raw-выражение для производительности БД
         return $query->whereRaw('(stock - reserved) > 0');
     }
+
+    public function scopeVisibleInCatalog($query)
+    {
+        // Public product widgets must not expose variants from draft products or category branches.
+        return $query->where('product_variants.is_active', true)
+            ->whereHas('product', function ($productQuery) {
+                $productQuery->where('products.is_active', true)
+                    ->whereHas('category', function ($categoryQuery) {
+                        $categoryQuery->where('is_active', true)
+                            ->whereHas('parent', function ($parentQuery) {
+                                $parentQuery->where('is_active', true)
+                                    ->whereHas('parent', fn ($groupQuery) =>
+                                        $groupQuery->whereNull('parent_id')->where('is_active', true)
+                                    );
+                            });
+                    });
+            });
+    }
     
      // получить доступное для ЗАКАЗА количество нужного варианта товара на складе с учетом УЖЕ зарезервированного в других незавершенных заказах (reserved)
     public function getAvailableStockAttribute(): int
@@ -348,7 +366,11 @@ class ProductVariant extends Model
 
     public function isActiveForSale(): bool
     {
-        return (bool) $this->is_active && (bool) $this->product?->is_active;
+        $product = $this->product;
+
+        return (bool) $this->is_active
+            && (bool) $product?->is_active
+            && (bool) $product?->category?->isActiveInCatalogPath();
     }
 
     /**

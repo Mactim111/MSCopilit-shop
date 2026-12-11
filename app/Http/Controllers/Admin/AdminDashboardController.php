@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Product;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 
 class AdminDashboardController extends Controller
@@ -14,7 +15,7 @@ class AdminDashboardController extends Controller
     {
         return view('admin.dashboard', [
             'productsCount'   => Product::count(),
-            'offersCount'     => 10, // пока заглушка
+            'offersCount'     => ProductVariant::count(), // пока заглушка
             'categoriesCount' => Category::count(),
             'ordersCount'     => Order::count(),
             'usersCount'      => User::count(),
