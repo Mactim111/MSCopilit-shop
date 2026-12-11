@@ -6,7 +6,7 @@ use App\Http\Requests\CatalogFilterRequest;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
-// use App\Models\ProductVariant;
+use App\Models\ProductVariant;
 use App\Services\CatalogFilterService;
 use Illuminate\View\View;
 
@@ -16,6 +16,7 @@ class CatalogController extends Controller
     public function index(): View
     {
         $groups = Category::whereNull('parent_id')
+            ->where('is_active', true)
             ->orderBy('title')
             ->get();
 
@@ -25,7 +26,10 @@ class CatalogController extends Controller
     /* 2. Группа категорий — все категории группы */
     public function group(Category $group): View
     {
+        abort_unless($group->is_active, 404);
+
         $categories = $group->children()
+            ->where('is_active', true)
             ->orderBy('title')
             ->get();
 
@@ -36,11 +40,13 @@ class CatalogController extends Controller
     public function category(Category $group, Category $category): View
     {
         abort_if($category->parent_id !== $group->id, 404);
+        abort_unless($group->is_active && $category->is_active, 404);
 
         $subcategories = $category->children()
-            ->orderBy('id')
+            ->where('is_active', true)
+            ->orderBy('title')
             ->get();
-        
+
         // Проверяем, включены ли плитки брендов в подкатегории
         $showBrandTiles = $category->brand_tiles_enabled;
 
@@ -86,6 +92,19 @@ class CatalogController extends Controller
         // Проверка вложенности категорий
         abort_if($category->parent_id !== $group->id, 404);
         abort_if($subcategory->parent_id !== $category->id, 404);
+        abort_unless(
+            $group->is_active && $category->is_active && $subcategory->is_active,
+            404
+        );
+
+        $hasCatalogVariants = ProductVariant::available()
+            ->visibleInCatalog()
+            ->whereHas('product', fn ($query) => $query->where('category_id', $subcategory->id))
+            ->exists();
+
+        if (!$hasCatalogVariants) {
+            return view('catalog.subcategory-empty', compact('group', 'category', 'subcategory'));
+        }
         
         // Фильтры из запроса (?brand=apple&price_min=1000...)
         // Нормализованные фильтры из запроса.

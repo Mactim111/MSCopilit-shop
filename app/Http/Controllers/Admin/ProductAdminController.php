@@ -134,7 +134,7 @@ class ProductAdminController extends Controller
             function (string $attribute, mixed $value, \Closure $fail): void {
                 $category = Category::query()->with('parent')->find($value);
 
-                // Товары назначаются только активной конечной подкатегории третьего уровня.
+                // Товары назначаются только конечной подкатегории третьего уровня.
                 $isSubcategory = $category
                     && $category->parent_id !== null
                     && $category->parent
@@ -144,7 +144,7 @@ class ProductAdminController extends Controller
                     && ! $category->children()->withTrashed()->exists();
 
                 if (! $isSubcategory) {
-                    $fail('Выберите активную подкатегорию третьего уровня.');
+                    $fail('Выберите подкатегорию третьего уровня.');
                 }
             },
         ];

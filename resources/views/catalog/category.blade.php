@@ -16,14 +16,15 @@
 
 <div class="mx-auto max-w-[1500px] grid grid-cols-5 gap-4">
 
-    {{-- Реальные подкатегории --}}
-    @foreach($subcategories as $sub)
+    @forelse($subcategories as $sub)
         <x-catalog-card
             :title="$sub->title"
             :image="$sub->imageUrl()"
             :url="route('catalog.subcategory', [$group->slug, $category->slug, $sub->slug])"
         />
-    @endforeach
+    @empty
+        <p class="col-span-full text-[15px] text-[#6b6b6b]">В этой категории пока нет подкатегорий.</p>
+    @endforelse
 
     {{-- Брендовые плитки --}}
     @if($showBrandTiles)

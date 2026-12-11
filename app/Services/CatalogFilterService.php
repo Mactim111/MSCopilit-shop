@@ -346,16 +346,12 @@ class CatalogFilterService
     {
         // Стартуем с вариантов подкатегории.
         // available() оставляет только варианты, доступные для заказа: (stock - reserved) > 0.
-        // where('is_active', true) относится к самому варианту (product_variants.is_active).
-        // Подзапрос к products проверяет подкатегорию и (если выбран) бренд.
-        // Товар-родитель — техническая сущность: его активность не проверяем,
-        // а мягкое удаление отсекается через SoftDeletes автоматически.
+        // visibleInCatalog() требует активный вариант, товар и всю цепочку категорий.
+        // Мягко удалённые товары и варианты отсекаются их SoftDeletes scopes.
         $query = ProductVariant::available()
-            ->where('is_active', true)
+            ->visibleInCatalog()
             ->whereHas('product', function ($q) use ($subcategory, $filters) {
                 $q->where('category_id', $subcategory->id)
-                // при отсутствии поля `is_active` в таблице `products` - если не нужен функционал АКТИВНОСТИ ТОВАРА - строку ниже можно закомментить: активность задаёт сам вариант.
-                ->where('products.is_active', true)
                 // Фильтр по бренду теперь внутри того же подзапроса к products,
                 // поэтому отдельный блок "ФИЛЬТР ПО БРЕНДУ" ниже удалён.
                 ->when(!empty($filters['brand']), fn($q) =>

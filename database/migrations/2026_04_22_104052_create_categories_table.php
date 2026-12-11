@@ -19,6 +19,7 @@ return new class extends Migration
             $table->text('excerpt')->nullable();
             $table->string('image')->nullable();
             $table->boolean('brand_tiles_enabled')->default(false); // включить плитки брендов в подкатегории
+            $table->boolean('is_active')->default(false);
             $table->softDeletes();
             $table->timestamps();
         });

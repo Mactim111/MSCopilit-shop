@@ -4,16 +4,22 @@
     use App\Models\Brand;
 
     // Все подкатегории этой категории
-    $subcategoryIds = Category::where('parent_id', $category->id)->pluck('id');
+    $subcategoryIds = Category::where('parent_id', $category->id)
+        ->where('is_active', true)
+        ->pluck('id');
 
     // Первая подкатегория (например, "Смартфоны")
-    $subcategory = Category::where('parent_id', $category->id)->first();
+    $subcategory = Category::where('parent_id', $category->id)
+        ->where('is_active', true)
+        ->first();
 
     // Название подкатегории (для плиток)
     $subcategoryTitle = $subcategory?->title ?? '';
 
     // Бренды товаров из всех подкатегорий
     $brandIds = Product::whereIn('category_id', $subcategoryIds)
+        ->where('is_active', true)
+        ->whereHas('variants', fn ($query) => $query->where('is_active', true))
         ->pluck('brand_id')
         ->unique();
 

@@ -28,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
         Blade::component('partials.breadcrumbs', 'breadcrumbs');
 
 
-        if (Schema::hasTable('categories')) {
+        if (Schema::hasTable('categories') && Schema::hasColumn('categories', 'is_active')) {
             // Категории для узкой панели под хедером (только 2 уровень) - ПОКА В ТЕСТОВОМ РЕЖИМЕ САЙТА, где только одна категория имеет настоящие товары,
             // а остальные ФЕЙКОВЫЕ - для наполнения КАТАЛОГА и МЕГАМЕНЮ. ПОТОМ ВЫНЕСТИ В КОНТРОЛЛЕРЫ.
             // $categoriesHit = Category::whereNotNull('parent_id') // подкатегории
@@ -38,8 +38,9 @@ class AppServiceProvider extends ServiceProvider
             //     ->get();
 
             // Категории второго уровня
-            $level2 = Category::whereHas('parent', fn($q) => $q->whereNull('parent_id'))
-                ->with(['children' => fn($q) => $q->withCount('products')->orderBy('title')])
+            $level2 = Category::where('is_active', true)
+                ->whereHas('parent', fn($q) => $q->whereNull('parent_id')->where('is_active', true))
+                ->with(['children' => fn($q) => $q->where('is_active', true)->withCount('products')->orderBy('title')])
                 ->get();
 
             // Собираем подкатегории третьего уровня
@@ -69,10 +70,16 @@ class AppServiceProvider extends ServiceProvider
             View::share('categoriesHit', $categoriesHit);
 
             View::composer('*', function ($view) {
-                $actionsCategory = Category::where('slug', 'sales')->first();
+                $actionsCategory = Category::where('slug', 'sales')
+                    ->where('is_active', true)
+                    ->first();
 
-                $categoryGroups = Category::with(['children.children'])
+                $categoryGroups = Category::with([
+                    'children' => fn ($query) => $query->where('is_active', true),
+                    'children.children' => fn ($query) => $query->where('is_active', true),
+                ])
                     ->whereNull('parent_id')
+                    ->where('is_active', true)
                     ->when($actionsCategory, fn($q) => $q->where('id', '!=', $actionsCategory->id))
                     ->orderBy('title')
                     ->get();

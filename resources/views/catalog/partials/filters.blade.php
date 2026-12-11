@@ -298,10 +298,10 @@
         <div class="text-[15px] font-bold mb-3 text-[#231F20]">Цена</div>
 
         <div class="flex items-center gap-2 mb-[20px]">
-            <input type="number" step="{{ $property->step }}" id="price-min" name="price_min"
+            <input type="number" step="0.01" id="price-min" name="price_min"
                    value="{{ request('price_min', $minPrice) }}"
                    class="w-[154px] h-[40px] px-3 border border-gray-400 focus:border focus:border-[#231F20] focus:outline-none rounded-lg text-sm">
-            <input type="number" step="{{ $property->step }}" id="price-max" name="price_max"
+            <input type="number" step="0.01" id="price-max" name="price_max"
                    value="{{ request('price_max', $maxPrice) }}"
                    class="w-[154px] h-[40px] px-3 border border-gray-400 focus:border focus:border-[#231F20] focus:outline-none rounded-lg text-sm">
         </div>

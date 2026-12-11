@@ -15,14 +15,15 @@
 
 <div class="mx-auto max-w-[1500px] grid grid-cols-5 gap-4">
 
-    {{-- Реальные категории --}}
-    @foreach($categories as $category)
+    @forelse($categories as $category)
         <x-catalog-card
             :title="$category->title"
             :image="$category->imageUrl()"
             :url="route('catalog.category', [$group->slug, $category->slug])"
         />
-    @endforeach
+    @empty
+        <p class="col-span-full text-[15px] text-[#6b6b6b]">В этой группе пока нет категорий.</p>
+    @endforelse
 
 
 </div>

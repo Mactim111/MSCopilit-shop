@@ -21,6 +21,8 @@ class HomeController extends Controller
         }
 
         $variantsQuery = ProductVariant::available()
+            ->visibleInCatalog()
+            ->where('product_variants.is_active', true)
             ->with(['product', 'images'])
             ->when($search, function ($q) use ($search) {
                 $q->where('title', 'LIKE', "%{$search}%");
@@ -49,6 +51,11 @@ class HomeController extends Controller
 
         // Группы категорий
         $groups = Category::whereNull('parent_id')
+            ->where('is_active', true)
+            ->whereHas('children', fn ($query) =>
+                $query->where('is_active', true)
+                    ->whereHas('children', fn ($childQuery) => $childQuery->where('is_active', true))
+            )
             ->orderBy('title')
             ->get();
 
@@ -74,6 +81,8 @@ class HomeController extends Controller
         //     });
         // }
         $popular_variants = ProductVariant::available()
+            ->visibleInCatalog()
+            ->where('product_variants.is_active', true)
             ->with(['product', 'labels'])
             ->inRandomOrder()
             ->limit(10)

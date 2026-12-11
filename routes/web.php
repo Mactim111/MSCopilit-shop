@@ -148,6 +148,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('/products/{product:slug}/force-delete', [ProductAdminController::class, 'forceDelete'])->name('products.force-delete');
     //    Route::delete('/products/image/{image}', [ProductAdminController::class, 'deleteImage'])->name('products.image.delete');
 
+    Route::patch('/categories/{category}/toggle-active', [CategoryAdminController::class, 'toggleActive'])
+        ->name('categories.toggle-active');
     Route::resource('categories', CategoryAdminController::class);
 
     Route::resource('orders', OrderAdminController::class)->only(['index', 'show']);
