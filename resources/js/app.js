@@ -73,6 +73,279 @@ document.addEventListener('DOMContentLoaded', () => {
     const initialAuthModal = authModalBackdrop?.dataset.authModalOpen;
     if (initialAuthModal) openAuthModal(initialAuthModal);
 
+    {
+        const searchContainer = document.querySelector('[data-search-container]');
+        const searchForm = searchContainer?.querySelector('[data-search-form]');
+        const searchInput = searchContainer?.querySelector('[data-search-input]');
+        const searchClear = searchContainer?.querySelector('[data-search-clear]');
+        const searchWindow = searchContainer?.querySelector('[data-search-window]');
+        const searchError = searchContainer?.querySelector('[data-search-error]');
+        const historySection = searchContainer?.querySelector('[data-search-history-section]');
+        const historyList = searchContainer?.querySelector('[data-search-history]');
+        const frequentSection = searchContainer?.querySelector('[data-search-frequent-section]');
+        const frequentList = searchContainer?.querySelector('[data-search-frequent]');
+        const categoriesSection = searchContainer?.querySelector('[data-search-categories-section]');
+        const categoriesList = searchContainer?.querySelector('[data-search-categories]');
+        const productsTitle = searchContainer?.querySelector('[data-search-products-title]');
+        const productsList = searchContainer?.querySelector('[data-search-products]');
+        const allResultsButton = searchContainer?.querySelector('[data-search-all-results]');
+        const historyIconTemplate = searchWindow?.querySelector('[data-search-history-icon-template]');
+        const frequentIconTemplate = searchWindow?.querySelector('[data-search-frequent-icon-template]');
+        const categoryIconTemplate = searchWindow?.querySelector('[data-search-category-icon-template]');
+        let suggestionsRequest = null;
+        let suggestionsTimer = null;
+
+        if (searchContainer && searchForm && searchInput && searchWindow) {
+            const positionSearchWindow = () => {
+                const containerRect = searchContainer.getBoundingClientRect();
+                const categorySlider = document.getElementById('category-slider-wrapper');
+                const categorySliderRect = categorySlider?.getBoundingClientRect();
+                const top = categorySliderRect
+                    ? categorySliderRect.bottom + 10
+                    : 82;
+
+                searchWindow.style.left = `${containerRect.left}px`;
+                searchWindow.style.top = `${top}px`;
+                searchWindow.style.width = `${containerRect.width}px`;
+            };
+
+            const setSearchWindowVisibility = isVisible => {
+                if (isVisible) positionSearchWindow();
+                searchWindow.classList.toggle('hidden', !isVisible);
+                searchWindow.setAttribute('aria-hidden', isVisible ? 'false' : 'true');
+                searchInput.setAttribute('aria-expanded', isVisible ? 'true' : 'false');
+            };
+
+            const showSearchError = message => {
+                if (!searchError) return;
+                searchError.textContent = message;
+                searchError.classList.remove('hidden');
+            };
+
+            const clearSearchError = () => {
+                if (!searchError) return;
+                searchError.textContent = '';
+                searchError.classList.add('hidden');
+            };
+
+            const appendHighlightedText = (element, text, query) => {
+                const normalizedQuery = query.trim().toLowerCase();
+                const normalizedText = text.toLowerCase();
+                if (!normalizedQuery) {
+                    element.textContent = text;
+                    return;
+                }
+
+                let from = 0;
+                let matchAt = normalizedText.indexOf(normalizedQuery, from);
+                while (matchAt !== -1) {
+                    element.append(document.createTextNode(text.slice(from, matchAt)));
+                    const match = document.createElement('strong');
+                    match.className = 'font-semibold';
+                    match.textContent = text.slice(matchAt, matchAt + normalizedQuery.length);
+                    element.append(match);
+                    from = matchAt + normalizedQuery.length;
+                    matchAt = normalizedText.indexOf(normalizedQuery, from);
+                }
+                element.append(document.createTextNode(text.slice(from)));
+            };
+
+            const createQueryLink = (item, query, iconTemplate = null) => {
+                const listItem = document.createElement('li');
+                const link = document.createElement('a');
+                link.href = item.url;
+                link.className = 'flex min-w-0 items-center gap-3 px-4 py-2 text-[15px] text-[#231f20] transition-colors hover:text-[#dc092e]';
+
+                const icon = document.createElement('span');
+                icon.className = 'shrink-0 text-[#8c8c8c]';
+                const queryIcon = iconTemplate?.content.querySelector('svg')?.cloneNode(true);
+                if (queryIcon) {
+                    queryIcon.setAttribute('aria-hidden', 'true');
+                    queryIcon.setAttribute('focusable', 'false');
+                    icon.append(queryIcon);
+                }
+
+                const text = document.createElement('span');
+                text.className = 'min-w-0 truncate';
+                appendHighlightedText(text, item.query, query);
+
+                link.append(icon, text);
+                listItem.append(link);
+                return listItem;
+            };
+
+            const renderQueryList = (list, items, query, iconTemplate = null) => {
+                list?.replaceChildren(...items.map(item => createQueryLink(item, query, iconTemplate)));
+            };
+
+            const renderSuggestions = payload => {
+                clearSearchError();
+                const query = payload.query || '';
+                const history = payload.history || [];
+                const frequent = payload.frequent || [];
+                const categories = payload.categories || [];
+                const variants = payload.variants || [];
+
+                historySection?.classList.toggle('hidden', history.length === 0);
+                renderQueryList(historyList, history, query, historyIconTemplate);
+
+                frequentSection?.classList.toggle('hidden', frequent.length === 0);
+                renderQueryList(frequentList, frequent, query, frequentIconTemplate);
+
+                categoriesSection?.classList.toggle('hidden', categories.length === 0);
+                if (categoriesList) {
+                    categoriesList.replaceChildren(...categories.map(item => {
+                        const listItem = document.createElement('li');
+                        const link = document.createElement('a');
+                        link.href = item.url;
+                        link.className = 'flex items-center gap-3 px-4 py-2 text-[15px] text-[#231f20] transition-colors hover:text-[#dc092e]';
+                        const icon = document.createElement('span');
+                        icon.className = 'text-[#8c8c8c]';
+                        const categoryIcon = categoryIconTemplate?.content.querySelector('svg')?.cloneNode(true);
+                        if (categoryIcon) {
+                            categoryIcon.setAttribute('aria-hidden', 'true');
+                            categoryIcon.setAttribute('focusable', 'false');
+                            icon.append(categoryIcon);
+                        }
+                        const text = document.createElement('span');
+                        appendHighlightedText(text, item.title, query);
+                        link.append(icon, text);
+                        listItem.append(link);
+                        return listItem;
+                    }));
+                }
+
+                if (productsTitle) {
+                    productsTitle.textContent = payload.is_search ? 'Найденные товары' : 'Популярные товары';
+                }
+                if (productsList) productsList.innerHTML = payload.html || '';
+                allResultsButton?.classList.toggle('hidden', !payload.is_search || variants.length === 0);
+                allResultsButton?.classList.toggle('flex', payload.is_search && variants.length > 0);
+            };
+
+            const loadSuggestions = () => {
+                suggestionsRequest?.abort();
+                const controller = new AbortController();
+                suggestionsRequest = controller;
+                const url = new URL(searchForm.dataset.searchSuggestionsUrl, window.location.origin);
+                url.searchParams.set('q', searchInput.value.trim());
+
+                fetch(url, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                    signal: controller.signal,
+                })
+                    .then(response => {
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        return response.json();
+                    })
+                    .then(renderSuggestions)
+                    .catch(error => {
+                        if (error.name === 'AbortError') return;
+                        console.error(error);
+                        showSearchError('Не удалось загрузить результаты поиска.');
+                    });
+            };
+
+            const openSearchWindow = () => {
+                const finishOpening = () => {
+                    setSearchWindowVisibility(true);
+                    loadSuggestions();
+                    positionSearchWindow();
+                };
+                const openAfterScroll = () => {
+                    window.setTimeout(finishOpening, 250);
+                };
+
+                if (window.scrollY <= 0) {
+                    finishOpening();
+                    return;
+                }
+
+                let fallbackTimer;
+                const onScroll = () => {
+                    if (window.scrollY > 0) return;
+
+                    window.clearTimeout(fallbackTimer);
+                    window.removeEventListener('scroll', onScroll);
+                    openAfterScroll();
+                };
+
+                window.addEventListener('scroll', onScroll, {passive: true});
+                window.scrollTo({top: 0, behavior: 'smooth'});
+                fallbackTimer = window.setTimeout(() => {
+                    window.removeEventListener('scroll', onScroll);
+                    openAfterScroll();
+                }, 700);
+            };
+
+            const scheduleSuggestions = () => {
+                window.clearTimeout(suggestionsTimer);
+                suggestionsTimer = window.setTimeout(loadSuggestions, 220);
+            };
+
+            searchInput.addEventListener('focus', () => {
+                openSearchWindow();
+            });
+            searchInput.addEventListener('input', () => {
+                searchClear?.classList.toggle('hidden', searchInput.value.length === 0);
+                scheduleSuggestions();
+            });
+
+            searchClear?.addEventListener('click', () => {
+                searchInput.value = '';
+                searchClear.classList.add('hidden');
+                searchInput.dispatchEvent(new Event('input', {bubbles: true}));
+                searchInput.focus();
+            });
+
+            searchContainer.querySelector('[data-search-history-clear]')?.addEventListener('click', () => {
+                const clearUrl = searchForm.dataset.searchHistoryClearUrl;
+                if (!clearUrl) return;
+
+                fetch(clearUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    },
+                    credentials: 'same-origin',
+                })
+                    .then(response => {
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        return response.json();
+                    })
+                    .then(() => {
+                        historySection?.classList.add('hidden');
+                        historyList?.replaceChildren();
+                    })
+                    .catch(error => {
+                        console.error(error);
+                        showSearchError('Не удалось очистить историю поиска.');
+                    });
+            });
+
+            allResultsButton?.addEventListener('click', event => event.preventDefault());
+
+            document.addEventListener('click', event => {
+                if (!searchContainer.contains(event.target)) setSearchWindowVisibility(false);
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape') setSearchWindowVisibility(false);
+            });
+            window.addEventListener('resize', positionSearchWindow);
+            window.addEventListener('scroll', () => {
+                if (!searchWindow.classList.contains('hidden')) positionSearchWindow();
+            }, {passive: true});
+
+            searchClear?.classList.toggle('hidden', searchInput.value.length === 0);
+            if (searchInput.value) loadSuggestions();
+        }
+    }
+
     document.querySelectorAll('[data-auth-validation-form]').forEach(form => {
         const fields = [...form.querySelectorAll('[data-auth-field]')];
         const submitButton = form.querySelector('[data-auth-submit]');

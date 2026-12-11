@@ -5,14 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\FrontendImage;
 use App\Models\ProductVariant;
+use App\Services\SearchService;
 use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, SearchService $searchService)
     {
-        // Поиск по вариантам
-        $search = $request->get('search');
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $request->validate([
+                'search' => ['string', 'max:150'],
+            ]);
+            $searchService->recordQuery($search);
+        }
 
         $variantsQuery = ProductVariant::available()
             ->with(['product', 'images'])

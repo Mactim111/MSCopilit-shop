@@ -2,18 +2,21 @@
     <div class="max-w-[1500px] mx-auto h-[72px] flex items-center justify-between gap-6">
 
         {{-- ЛОГОТИП --}}
-        <a href="/" class="text-3xl font-bold text-red-600 whitespace-nowrap">
+        <!-- <a href="/" class="text-3xl font-bold text-red-600 whitespace-nowrap">
             MyShop
+        </a> -->
+        <a href="/">
+            @include('products.icons.my-shop-big')
         </a>
 
         {{-- ЦЕНТР: КАТАЛОГ + ПОИСК --}}
-        <div class="flex items-center flex-1 gap-4">
+        <div class="flex items-center flex-1 gap-5">
 
             <button id="catalog-toggle"
-                    class="flex items-center gap-2 pl-2.5 pr-5 py-2 bg-red-600 hover:bg-red-700 transition-colors duration-300 cursor-pointer 
-                    text-white rounded-md w-[120px] h-[42px]">
+                    class="flex items-center gap-1 pl-2.5 pr-5 py-2 bg-red-600 hover:bg-red-700 transition-colors duration-300 cursor-pointer
+                    text-white rounded-[10px] w-[120px] h-[47px]">
 
-                <div class="relative w-7 h-7 shrink-0">
+                <div class="relative w-8 h-8 shrink-0">
                     <span id="catalog-icon-open"
                         class="absolute inset-0 flex items-center justify-center">☰</span>
 
@@ -21,29 +24,56 @@
                         class="absolute inset-0 hidden flex items-center justify-center">✕</span>
                 </div>
 
-                <span class="shrink-0">Каталог</span>
+                <span class="shrink-0 font-semibold">Каталог</span>
             </button>
 
             @include('components.mega-menu')
 
 
             {{-- Поиск --}}
-            <form method="GET" action="{{ route('home') }}" class="flex items-center flex-1 h-[42px]">
-                <input type="text"
-                    name="search"
-                    value="{{ request('search') }}"
-                    placeholder="Поиск товаров..."
-                    class="w-full px-4 border-b border-t border-l border-gray-300 rounded-l-lg h-full">
+            <div class="relative flex-1" data-search-container>
+                <form method="GET" action="{{ route('home') }}"
+                        class="flex h-[47px] items-center"
+                        data-search-form
+                        data-search-suggestions-url="{{ route('search.suggestions') }}"
+                        data-search-history-clear-url="{{ auth()->check() ? route('search.history.clear') : '' }}">
+                    <div class="relative h-full w-full">
+                        <input type="text"
+                            name="search"
+                            value="{{ request('search') }}"
+                            maxlength="150"
+                            placeholder="Поиск товаров..."
+                            autocomplete="off"
+                            aria-controls="search-window"
+                            aria-expanded="false"
+                            class="h-full w-full rounded-[10px] border border-[#bdbcbd] py-3 pl-4 pr-[140px] text-[15px] outline-none focus:border-[#231f20]"
+                            data-search-input>
 
-                <button class="px-6 bg-red-600 text-white rounded-r-lg h-full hover:bg-red-700 transition-colors duration-300 cursor-pointer">
-                    Найти
-                </button>
-            </form>
+                        <button type="button"
+                                aria-label="Очистить поисковый запрос"
+                                class="{{ request('search') ? '' : 'hidden' }} absolute right-[74px] top-1/2 -translate-y-1/2 cursor-pointer text-[#a9a7a8] transition-colors hover:text-[#231f20]"
+                                data-search-clear>
+                            <svg viewBox="0 0 18 18" width="18" height="18" fill="none" aria-hidden="true">
+                                <path d="M1 1l16 16M17 1L1 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            </svg>
+                        </button>
+
+                        <button type="submit"
+                                aria-label="Найти"
+                                class="absolute right-[16px] top-1/2 -translate-y-1/2 cursor-pointer text-[#231f20] transition-colors hover:text-[#dc092e]"
+                                data-search-submit>
+                            @include('products.icons.search-big-icon')
+                        </button>
+                    </div>
+                </form>
+
+                @include('components.search-window')
+            </div>
 
         </div>
 
         {{-- ПРАВЫЕ ИКОНКИ --}}
-        <div class="flex items-center gap-6">
+        <div class="flex items-center gap-8 ml-4">
 
             {{-- Избранное --}}
             <a href="{{ route('profile.favorites') }}" class="hover:text-red-600 flex flex-col items-center ">

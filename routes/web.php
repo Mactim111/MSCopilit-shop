@@ -22,10 +22,13 @@ use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewVoteController;
+use App\Http\Controllers\SearchController;
 use Illuminate\Support\Facades\Route;
 
 // Главная
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/search/suggestions', [SearchController::class, 'suggestions'])
+    ->name('search.suggestions');
 
 // Каталог (список групп)
 Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog.index');
@@ -73,6 +76,9 @@ Route::post('/checkout', [OrderController::class, 'store'])->name('orders.store'
 Route::get('/thanks/{order}', [OrderController::class, 'thanks'])->name('orders.thanks');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('/search/history/clear', [SearchController::class, 'clearHistory'])
+        ->name('search.history.clear');
+
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile');
     Route::post('/profile', [ProfileController::class, 'updateProfile'])->name('profile.update');
     Route::post('/profile/phone', [ProfileController::class, 'updatePhone'])
