@@ -11,12 +11,14 @@ class ProductVariantObserver
     public function saved(ProductVariant $variant): void
     {
         // Индекс не хранит stock и reserved, и это правильно: наличие меняется часто, и его лучше проверять в момент запроса. Но каждое сохранение варианта вызывает полную 
-        //пересборку его строк в индексе, в том числе при каждом изменении reserved в заказе. Это работает, но зря нагружает базу. Безопасная оптимизация в начале saved():
+        // пересборку его строк в индексе, в том числе при каждом изменении reserved в заказе. Это работает, но зря нагружает базу. 
+        // Наличие меняется часто и проверяется в момент запроса. Если изменились только они (и updated_at), индексу пересборка не нужна.
+        // Безопасная оптимизация в начале saved():
         $changes = array_keys($variant->getChanges());
         if ($changes && !array_diff($changes, ['stock', 'reserved', 'updated_at'])) {
             return; // менялось только наличие — индексу это неважно
         }
-        // Ранее в методе была только строка ниже
+
         $this->rebuildIndex($variant);
     }
 
@@ -27,7 +29,7 @@ class ProductVariantObserver
 
     private function rebuildIndex(ProductVariant $variant): void
     {
-        // Загружаем свежие данные — вариант мог быть сохранён до загрузки relations.
+        // Загружаем недостающие связи — вариант мог быть сохранён до их загрузки.
         $variant->loadMissing(['product', 'propertyOptions.property']);
 
         $product = $variant->product;
@@ -39,12 +41,22 @@ class ProductVariantObserver
         // Удаляем старые записи индекса для этого варианта.
         ProductFilterIndex::where('product_variant_id', $variant->id)->delete();
 
-        if ($variant->propertyOptions->isEmpty()) {
+        // НОВОЕ: пропускаем опции, свойство которых удалено мягко.
+        // Для такого свойства $option->property равно null (связь отсекает удалённые
+        // записи), и без этого фильтра строки удалённого свойства возвращались бы
+        // в индекс при каждом следующем сохранении варианта.
+        $options = $variant->propertyOptions->filter(fn ($o) => $o->property !== null);
+
+        // ИЗМЕНЕНО: проверяем $options, а не $variant->propertyOptions.
+        // Старые строки уже удалены выше, поэтому вариант без годных опций
+        // остаётся без строк в индексе.
+        if ($options->isEmpty()) {
             return;
         }
 
-        // Собираем новые записи пачкой — один INSERT вместо N запросов.
-        $rows = $variant->propertyOptions->map(fn ($option) => [
+        // ИЗМЕНЕНО: строки собираем из $options. values() даёт ключи 0, 1, 2...
+        // после filter(), чтобы массив был последовательным.
+        $rows = $options->values()->map(fn ($option) => [
             'category_id'        => $product->category_id,
             'product_id'         => $product->id,
             'product_variant_id' => $variant->id,
@@ -55,6 +67,7 @@ class ProductVariantObserver
             'price'              => $variant->price,
         ])->all();
 
+        // Один INSERT вместо N запросов.
         DB::table('product_filter_index')->insert($rows);
     }
 }

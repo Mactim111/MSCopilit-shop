@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class Category extends Model
 {
@@ -64,7 +65,14 @@ class Category extends Model
             return $this->image;
         }
 
-        return asset($this->image);
+        $relativePath = Str::startsWith($this->image, 'storage/')
+            ? substr($this->image, strlen('storage/'))
+            : $this->image;
+        $physicalPath = Storage::disk('public')->path($relativePath);
+        $version = is_file($physicalPath) ? substr(md5_file($physicalPath), 0, 12) : null;
+        $url = asset($this->image);
+
+        return $version ? $url . '?v=' . $version : $url;
     }
 
     // hasManyThrough к вариантам — можно оставить, но мегаменю им не пользуется

@@ -27,7 +27,7 @@
 
             @if($category->image)
                 <div class="mb-5 h-[141px] w-[220px]" data-category-existing-image>
-                    <img src="{{ asset($category->image) }}" alt="{{ $category->title }}"
+                    <img src="{{ $category->imageUrl() }}" alt="{{ $category->title }}"
                          class="h-[141px] w-[220px] rounded-[6px] object-cover">
                 </div>
                 <div class="mb-5 flex items-center gap-5" data-category-existing-actions>
@@ -153,6 +153,7 @@
                 const file = input.files && input.files[0];
                 if (!file) return;
 
+                removeImage.value = '0';
                 if (previewUrl) URL.revokeObjectURL(previewUrl);
                 previewUrl = URL.createObjectURL(file);
                 previewImage.src = previewUrl;
