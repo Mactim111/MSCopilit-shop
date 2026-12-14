@@ -8,6 +8,7 @@ use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class ProductAdminController extends Controller
 {
@@ -22,9 +23,9 @@ class ProductAdminController extends Controller
             $query->where('title', 'like', '%' . $request->search . '%');
         }
 
-        // Фильтр по категории
-        if ($request->filled('category')) {
-            $query->where('category_id', $request->category);
+        // Фильтр по конечной подкатегории
+        if ($request->filled('subcategory')) {
+            $query->where('category_id', $request->subcategory);
         }
 
         // Фильтр по наличию
@@ -52,7 +53,8 @@ class ProductAdminController extends Controller
 
         return view('admin.products.index', [
             'products'   => $query->paginate(20)->withQueryString(),
-            'categories' => Category::all(),
+            'subcategories' => $this->selectableSubcategories(),
+            'search' => $request->search,
             'sort'       => $sort,
             'dir'        => $dir,
         ]);
@@ -62,57 +64,62 @@ class ProductAdminController extends Controller
     public function create()
     {
         return view('admin.products.create', [
-            'categories' => $this->selectableSubcategories(),
+            'groups' => Category::query()->whereNull('parent_id')->orderBy('title')->get(),
+            'categories' => Category::query()
+                ->whereNotNull('parent_id')
+                ->whereHas('parent', fn ($query) => $query->whereNull('parent_id'))
+                ->orderBy('title')
+                ->get(),
+            'subcategories' => $this->selectableSubcategories(),
         ]);
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
-            'title'       => 'required',
-            'description' => 'nullable',
+            'title'       => ['required', 'string', 'max:255'],
             'category_id' => $this->categorySelectionRules(),
-            'brand_id' => 'nullable|exists:categories,id',
+            'brand_id' => 'nullable|exists:brands,id',
         ]);
 
-        // Создаём товар
-        $slugBase = Str::slug($data['title']);
-        $slug = $slugBase . '-' . rand(10000, 99999);
-
-        $data['slug'] = $slug;
+        $data['slug'] = $this->uniqueSlug($data['title']);
+        $data['is_active'] = false;
         $product = Product::create($data);
 
-
-        return redirect()->route('admin.products.index')->with('success', 'Товар создан');
+        return redirect()->route('admin.products.index')->with('success', 'Товар создан как черновик.');
     }
 
     public function edit(Product $product)
     {
         return view('admin.products.edit', [
             'product'    => $product,
-            'categories' => $this->selectableSubcategories(),
+            'groups' => Category::query()->whereNull('parent_id')->orderBy('title')->get(),
+            'categories' => Category::query()
+                ->whereNotNull('parent_id')
+                ->whereHas('parent', fn ($query) => $query->whereNull('parent_id'))
+                ->orderBy('title')
+                ->get(),
+            'subcategories' => $this->selectableSubcategories(),
         ]);
     }
 
     public function update(Request $request, Product $product)
     {
         $data = $request->validate([
-            'title'       => 'required',
-            'description' => 'nullable',
+            'title'       => ['required', 'string', 'max:255'],
             'category_id' => $this->categorySelectionRules(),
-            'brand_id' => 'nullable|exists:categories,id',
+            'brand_id' => 'nullable|exists:brands,id',
         ]);
 
         if ($data['title'] !== $product->title) {
-            $slugBase = Str::slug($data['title']);
-            $slug = $slugBase . '-' . rand(10000, 99999);
-            $data['slug'] = $slug;
+            $data['slug'] = $this->uniqueSlug($data['title'], $product->id);
         }
 
         $product->update($data);
 
-
-        return redirect()->route('admin.products.edit', $product)->with('success', 'Товар обновлён');
+        return redirect()
+            ->route('admin.products.edit', $product->fresh())
+            ->with('success', 'Изменения сохранены');
     }
 
     private function selectableSubcategories(): \Illuminate\Database\Eloquent\Collection
@@ -150,6 +157,51 @@ class ProductAdminController extends Controller
         ];
     }
 
+    private function uniqueSlug(string $title, ?int $exceptId = null): string
+    {
+        $baseSlug = Str::slug($title) ?: 'product';
+        $slug = $baseSlug;
+        $suffix = 2;
+
+        while (Product::withTrashed()
+            ->where('slug', $slug)
+            ->when($exceptId, fn ($query) => $query->whereKeyNot($exceptId))
+            ->exists()) {
+            $slug = $baseSlug . '-' . $suffix++;
+        }
+
+        return $slug;
+    }
+
+    public function toggleActive(Product $product)
+    {
+        return DB::transaction(function () use ($product) {
+            $product = Product::query()->withTrashed()->lockForUpdate()->findOrFail($product->id);
+
+            if ($product->is_active) {
+                $product->update(['is_active' => false]);
+
+                return back()->with('success', 'Товар и все его варианты скрыты.');
+            }
+
+            $hasReadyVariant = $product->variants()
+                ->withTrashed()
+                ->where('is_active', true)
+                ->exists();
+
+            if (! $hasReadyVariant) {
+                return back()->with(
+                    'error',
+                    "Товар «{$product->title}» нельзя активировать: у него нет активного варианта."
+                );
+            }
+
+            $product->update(['is_active' => true]);
+
+            return back()->with('success', 'Товар и готовые варианты активированы.');
+        });
+    }
+
     // public function destroy(Product $product)
     // {
     //     // if ($product->image) {
@@ -163,7 +215,7 @@ class ProductAdminController extends Controller
     {
         $product->delete();
 
-        return response()->json(['status' => 'deleted']);
+        return back()->with('success', 'Товар удалён.');
     }
 
     public function restore($slug)
@@ -172,7 +224,7 @@ class ProductAdminController extends Controller
             ->where('slug', $slug)
             ->firstOrFail();
         $product->restore();
-        return response()->json(['status' => 'restored']);
+        return back()->with('success', 'Товар восстановлен.');
     }
 
 //    public function deleteImage(ProductImage $image)

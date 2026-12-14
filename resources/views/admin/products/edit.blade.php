@@ -1,85 +1,163 @@
 @extends('admin.layouts.admin')
 
+@section('header-title', 'Редактировать товар')
+
 @section('content')
-    <h1>Редактировать товар</h1>
+    @php
+        $selectedSubcategory = $product->category;
+        $selectedCategory = $selectedSubcategory?->parent;
+        $selectedGroup = $selectedCategory?->parent;
+    @endphp
 
-    <form action="{{ route('admin.products.update', $product) }}" method="POST" enctype="multipart/form-data">
-        @csrf @method('PUT')
+    <div class="mx-auto w-full max-w-[800px]">
+        <h1 class="mb-5 text-[26px] font-semibold leading-none text-[#231f20]">Редактировать товар</h1>
 
-        <label>Название<br>
-            <input type="text" name="title" value="{{ old('title', $product->title) }}">
-        </label><br><br>
+        <form action="{{ route('admin.products.update', $product) }}" method="POST"
+              class="rounded-[10px] border border-[#e5e5e5] bg-white p-6">
+            @csrf
+            @method('PUT')
 
-        <label>Описание<br>
-            <textarea name="description">{{ old('description', $product->description) }}</textarea>
-        </label><br><br>
+            <label for="product-title" class="mb-2 block text-[15px] font-medium text-[#231f20]">Название</label>
+            <input id="product-title" type="text" name="title" value="{{ old('title', $product->title) }}" required
+                   class="mb-5 w-full rounded-[6px] border border-gray-300 px-4 py-2 text-[15px]">
+            @error('title')
+                <p class="mb-4 -mt-3 text-sm text-red-600">{{ $message }}</p>
+            @enderror
 
-        <label>Цена<br>
-            <input type="number" step="0.01" name="price" value="{{ old('price', $product->price) }}">
-        </label><br><br>
-
-        <label>Остаток<br>
-            <input type="number" name="stock" value="{{ old('stock', $product->stock) }}">
-        </label><br><br>
-
-        <label>Подкатегория<br>
-            <select name="category_id" required>
-                <option value="">Выберите подкатегорию</option>
-                @foreach($categories as $c)
-                    <option value="{{ $c->id }}" @selected(old('category_id', $product->category_id) == $c->id)>
-                        {{ $c->parent->parent->title }} / {{ $c->parent->title }} / {{ $c->title }}
+            <label for="product-group" class="mb-2 block text-[15px] font-medium text-[#231f20]">Группа категорий</label>
+            <select id="product-group" data-product-group
+                    class="mb-4 w-full rounded-[6px] border border-gray-300 px-4 py-2 text-[15px]">
+                <option value="">Выберите группу категорий</option>
+                @foreach($groups as $group)
+                    <option value="{{ $group->id }}" @selected((string) old('group_id', $selectedGroup?->id) === (string) $group->id)>
+                        {{ $group->title }}
                     </option>
                 @endforeach
             </select>
-        </label><br><br>
-        @error('category_id')
-            <p class="mb-4 text-sm text-red-600">{{ $message }}</p>
-        @enderror
 
-        <div>
-            <label class="block mb-2 font-medium text-gray-800">Главное изображение</label>
-            @if($product->image)
-                <p>Текущее изображение:</p>
-                <img src="{{ $product->image_url }}" width="150">
-                <br><br>
-            @endif
-            <!-- Обёртка -->
-            <label class="inline-flex items-center px-5 py-3 bg-gray-900 text-white rounded-lg cursor-pointer hover:bg-gray-800 transition shadow">
-                <span>Выбрать файл</span>
+            <div data-product-category-wrap>
+                <label for="product-category" class="mb-2 block text-[15px] font-medium text-[#231f20]">Категория</label>
+                <select id="product-category" data-product-category
+                        class="mb-4 w-full rounded-[6px] border border-gray-300 px-4 py-2 text-[15px]">
+                    <option value="">Выберите категорию</option>
+                </select>
+            </div>
 
-                <!-- Скрытый input -->
-                <input type="file" name="image" class="hidden" id="imageInput">
-            </label>
-
-            <!-- Имя выбранного файла -->
-            <p id="imageFileName" class="text-sm text-gray-600 mt-2"></p>
-
-            @error('image')
-            <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
+            <div data-product-subcategory-wrap>
+                <label for="product-subcategory" class="mb-2 block text-[15px] font-medium text-[#231f20]">Подкатегория</label>
+                <select id="product-subcategory" name="category_id" data-product-subcategory
+                        class="mb-5 w-full rounded-[6px] border border-gray-300 px-4 py-2 text-[15px]">
+                    <option value="">Выберите подкатегорию</option>
+                </select>
+            </div>
+            @error('category_id')
+                <p class="mb-4 -mt-3 text-sm text-red-600">{{ $message }}</p>
             @enderror
 
-        </div>
+            <button type="submit"
+                    class="rounded-[6px] bg-[#007eff] px-5 py-2 text-[15px] text-white transition-colors hover:bg-[#0064cc]">
+                Сохранить
+            </button>
+            <a href="{{ route('admin.products.index') }}"
+               class="ml-3 text-[#007eff] transition-colors hover:text-[#0064cc]">
+                Отмена
+            </a>
+        </form>
+    </div>
 
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            @php
+                $categoryOptions = $categories->map(function ($category) {
+                    return [
+                        'id' => $category->id,
+                        'parent_id' => $category->parent_id,
+                        'title' => $category->title,
+                    ];
+                })->values();
+                $subcategoryOptions = $subcategories->map(function ($subcategory) {
+                    return [
+                        'id' => $subcategory->id,
+                        'parent_id' => $subcategory->parent_id,
+                        'title' => $subcategory->title,
+                    ];
+                })->values();
+            @endphp
+            const categories = @json($categoryOptions);
+            const subcategories = @json($subcategoryOptions);
+            const groupSelect = document.querySelector('[data-product-group]');
+            const categoryWrap = document.querySelector('[data-product-category-wrap]');
+            const categorySelect = document.querySelector('[data-product-category]');
+            const subcategoryWrap = document.querySelector('[data-product-subcategory-wrap]');
+            const subcategorySelect = document.querySelector('[data-product-subcategory]');
+            if (!groupSelect || !categoryWrap || !categorySelect || !subcategoryWrap || !subcategorySelect) return;
 
-        <div>
-            <label class="block font-medium mb-1">Галерея</label>
-            @if($product->images->count())
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                    @foreach($product->images as $img)
-                        <label class="block">
-                            <img src="{{ $img->url }}" width="150" class="rounded mb-2">
-                            <input type="checkbox" name="remove_gallery[]" value="{{ $img->id }}">
-                            <span class="text-sm">Удалить</span>
-                        </label>
-                    @endforeach
-                </div>
-            @else
-                <p>Нет изображений</p>
-            @endif
-            <input type="file" name="images[]" multiple class="w-full border-gray-300 rounded-lg">
-        </div>
+            const initialCategoryId = @json(old('category_id', $selectedSubcategory?->id));
+            const initialCategory = subcategories.find(function (subcategory) {
+                return String(subcategory.id) === String(initialCategoryId);
+            });
+            const initialCategoryParentId = initialCategory ? String(initialCategory.parent_id) : null;
 
-        <button class="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition-colors duration-300 cursor-pointer mb-3 mt-3" type="submit">Сохранить</button>
-    </form>
+            function fillSelect(select, items, placeholder, selectedId) {
+                select.innerHTML = '';
+                const placeholderOption = document.createElement('option');
+                placeholderOption.value = '';
+                placeholderOption.textContent = placeholder;
+                select.appendChild(placeholderOption);
+                items.forEach(function (item) {
+                    const option = document.createElement('option');
+                    option.value = String(item.id);
+                    option.textContent = item.title;
+                    option.selected = String(item.id) === String(selectedId);
+                    select.appendChild(option);
+                });
+            }
 
+            function loadCategories(selectedCategoryId) {
+                const groupId = groupSelect.value;
+                if (!groupId) {
+                    categoryWrap.classList.add('hidden');
+                    subcategoryWrap.classList.add('hidden');
+                    return;
+                }
+                const availableCategories = categories.filter(function (category) {
+                    return String(category.parent_id) === String(groupId);
+                });
+                fillSelect(categorySelect, availableCategories, 'Выберите категорию', selectedCategoryId);
+                categoryWrap.classList.remove('hidden');
+            }
+
+            function loadSubcategories(selectedSubcategoryId) {
+                const categoryId = categorySelect.value;
+                if (!categoryId) {
+                    subcategoryWrap.classList.add('hidden');
+                    return;
+                }
+                const availableSubcategories = subcategories.filter(function (subcategory) {
+                    return String(subcategory.parent_id) === String(categoryId);
+                });
+                fillSelect(subcategorySelect, availableSubcategories, 'Выберите подкатегорию', selectedSubcategoryId);
+                subcategoryWrap.classList.remove('hidden');
+                subcategorySelect.name = 'category_id';
+            }
+
+            loadCategories(@json($selectedCategory?->id));
+            categorySelect.value = String(@json($selectedCategory?->id));
+            loadSubcategories(initialCategoryId);
+
+            groupSelect.addEventListener('change', function () {
+                subcategoryWrap.classList.add('hidden');
+                subcategorySelect.value = '';
+                subcategorySelect.name = '';
+                loadCategories('');
+            });
+
+            categorySelect.addEventListener('change', function () {
+                subcategoryWrap.classList.add('hidden');
+                subcategorySelect.value = '';
+                subcategorySelect.name = '';
+                loadSubcategories('');
+            });
+        });
+    </script>
 @endsection

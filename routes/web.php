@@ -144,6 +144,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
     Route::resource('products', ProductAdminController::class);
+    Route::patch('/products/{product}/toggle-active', [ProductAdminController::class, 'toggleActive'])
+        ->name('products.toggle-active');
     Route::post('/products/{product:slug}/restore', [ProductAdminController::class, 'restore'])->name('products.restore');
     Route::delete('/products/{product:slug}/force-delete', [ProductAdminController::class, 'forceDelete'])->name('products.force-delete');
     //    Route::delete('/products/image/{image}', [ProductAdminController::class, 'deleteImage'])->name('products.image.delete');
