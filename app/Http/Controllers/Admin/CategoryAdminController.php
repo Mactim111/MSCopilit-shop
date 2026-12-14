@@ -187,7 +187,6 @@ class CategoryAdminController extends Controller
     private function storeCategoryImage(\Illuminate\Http\UploadedFile $image, string $slug): string
     {
         $directory = 'images/category-images/' . $slug;
-        Storage::disk('public')->deleteDirectory($directory);
 
         $extension = strtolower($image->getClientOriginalExtension());
         $path = $image->storeAs($directory, $slug . '.' . $extension, 'public');
@@ -225,23 +224,29 @@ class CategoryAdminController extends Controller
 
         $removeImage = $request->boolean('remove_image');
 
-        if ($removeImage && $category->image) {
-            $this->deleteCategoryImage($category->image);
-            $data['image'] = null;
-        }
-
         unset($data['remove_image']);
         unset($data['image']);
 
-        $category->update(['title' => $data['title']]);
+        $updates = ['title' => $data['title']];
 
         if ($request->hasFile('image')) {
+            $oldImage = $category->image;
+            $newImage = $this->storeCategoryImage($request->file('image'), $category->slug);
+
+            $updates['image'] = $newImage;
+            $category->update($updates);
+
+            if ($oldImage && $oldImage !== $newImage) {
+                $this->deleteCategoryImage($oldImage);
+            }
+        } elseif ($removeImage) {
             if ($category->image) {
                 $this->deleteCategoryImage($category->image);
             }
-            $category->update(['image' => $this->storeCategoryImage($request->file('image'), $category->slug)]);
-        } elseif ($removeImage) {
-            $category->update(['image' => null]);
+            $updates['image'] = null;
+            $category->update($updates);
+        } else {
+            $category->update($updates);
         }
 
         return redirect()->back()->with('success', 'Изменения сохранены');

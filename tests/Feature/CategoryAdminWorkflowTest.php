@@ -89,7 +89,10 @@ class CategoryAdminWorkflowTest extends TestCase
             'title' => 'Категория картинки',
             'slug' => 'category-image-' . $suffix,
             'is_active' => false,
+            'image' => 'storage/images/category-images/category-image-' . $suffix . '/category-image-' . $suffix . '.jpg',
         ]);
+        $oldRelativePath = 'images/category-images/' . $category->slug . '/' . $category->slug . '.jpg';
+        Storage::disk('public')->put($oldRelativePath, 'old-image');
 
         $this->actingAs($this->admin())
             ->put(route('admin.categories.update', $category), [
@@ -102,6 +105,7 @@ class CategoryAdminWorkflowTest extends TestCase
 
         $category = $category->fresh();
         $relativePath = 'images/category-images/' . $category->slug . '/' . $category->slug . '.png';
+        Storage::disk('public')->assertMissing($oldRelativePath);
         Storage::disk('public')->assertExists($relativePath);
         $this->assertSame('storage/' . $relativePath, $category->image);
 
@@ -114,6 +118,35 @@ class CategoryAdminWorkflowTest extends TestCase
 
         Storage::disk('public')->assertMissing($relativePath);
         $this->assertNull($category->fresh()->image);
+    }
+
+    public function test_category_update_can_replace_jpg_with_jpg(): void
+    {
+        Storage::fake('public');
+        $suffix = uniqid();
+        $category = Category::create([
+            'title' => 'Категория замены JPG',
+            'slug' => 'category-replace-jpg-' . $suffix,
+            'is_active' => false,
+            'image' => 'storage/images/category-images/category-replace-jpg-' . $suffix . '/category-replace-jpg-' . $suffix . '.jpg',
+        ]);
+        $relativePath = 'images/category-images/' . $category->slug . '/' . $category->slug . '.jpg';
+        Storage::disk('public')->put($relativePath, 'old-jpg-content');
+        $oldUrl = $category->imageUrl();
+
+        $this->actingAs($this->admin())
+            ->put(route('admin.categories.update', $category), [
+                'title' => $category->title,
+                'image' => UploadedFile::fake()->image('new-category.jpg', 220, 141),
+                'remove_image' => '0',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        Storage::disk('public')->assertExists($relativePath);
+        $this->assertSame('storage/' . $relativePath, $category->fresh()->image);
+        $this->assertNotSame('old-jpg-content', Storage::disk('public')->get($relativePath));
+        $this->assertNotSame($oldUrl, $category->fresh()->imageUrl());
     }
 
     public function test_category_image_must_have_exact_dimensions(): void
