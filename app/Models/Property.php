@@ -16,6 +16,8 @@ class Property extends Model
     protected $casts = [
         'used_for_filters'   => 'boolean',
         'position_in_filters' => 'integer',
+        'step'               => 'decimal:4',
+        'digits'             => 'integer',
     ];
 
     // ------------------------------------------------------------------

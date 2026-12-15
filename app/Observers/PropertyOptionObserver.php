@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\ProductFilterIndex;
 use App\Models\PropertyOption;
+use App\Services\ProductFilterIndexService;
 
 class PropertyOptionObserver
 {
@@ -14,17 +15,15 @@ class PropertyOptionObserver
      */
     public function updated(PropertyOption $option): void
     {
-        if ($option->wasChanged('slug')) {
-            ProductFilterIndex::where('property_id', $option->property_id)
-                ->where('value_slug', $option->getOriginal('slug'))
-                ->update(['value_slug' => $option->slug]);
-        }
+        if ($option->wasChanged(['slug', 'numeric_value', 'property_id'])) {
+            $variantIds = $option->variants()
+                ->withTrashed()
+                ->pluck('product_variants.id');
 
-        // Идёт после смены slug, поэтому ищем уже по новому значению.
-        if ($option->wasChanged('numeric_value')) {
-            ProductFilterIndex::where('property_id', $option->property_id)
-                ->where('value_slug', $option->slug)
-                ->update(['numeric_value' => $option->numeric_value]);
+            ProductFilterIndex::whereIn('product_variant_id', $variantIds)->delete();
+
+            app(ProductFilterIndexService::class)
+                ->rebuildVariants($option->variants()->with('product')->get());
         }
     }
 
@@ -34,6 +33,10 @@ class PropertyOptionObserver
         ProductFilterIndex::where('property_id', $option->property_id)
             ->where('value_slug', $option->slug)
             ->delete();
+
+        app(ProductFilterIndexService::class)->rebuildVariants(
+            $option->variants()->withTrashed()->with('product')->get()
+        );
     }
 
     /** Опция восстановлена: пересобираем индекс вариантов, у которых она есть. */
