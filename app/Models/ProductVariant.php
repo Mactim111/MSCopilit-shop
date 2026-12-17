@@ -137,7 +137,7 @@ class ProductVariant extends Model
             'product_variant_property_options',
             'product_variant_id',
             'property_option_id'
-        )->with('property')->withTimestamps();
+        )->using(ProductVariantPropertyOption::class)->with('property')->withTimestamps();
     }
     
     public function filterIndex(): HasMany

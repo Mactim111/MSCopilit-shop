@@ -18,9 +18,9 @@ class CatalogServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        ProductVariant::observe(ProductVariantObserver::class);
-        Product::observe(ProductObserver::class);   // НОВОЕ
+        Product::observe(ProductObserver::class);
         Property::observe(PropertyObserver::class);
+        ProductVariant::observe(ProductVariantObserver::class);
         PropertyOption::observe(PropertyOptionObserver::class);
         Review::observe(ReviewObserver::class);
     }

@@ -29,7 +29,12 @@ class PropertyOption extends Model
     
     public function variants()
     {
-        return $this->belongsToMany(ProductVariant::class, 'product_variant_property_options', 'property_option_id', 'product_variant_id');
+        return $this->belongsToMany(
+            ProductVariant::class,
+            'product_variant_property_options',
+            'property_option_id',
+            'product_variant_id'
+        )->using(ProductVariantPropertyOption::class);
     }
 
     // ------------------------------------------------------------------

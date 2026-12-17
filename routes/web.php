@@ -5,6 +5,8 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\CategoryAdminController;
 use App\Http\Controllers\Admin\OrderAdminController;
 use App\Http\Controllers\Admin\ProductAdminController;
+use App\Http\Controllers\Admin\PropertyAdminController;
+use App\Http\Controllers\Admin\PropertyOptionAdminController;
 use App\Http\Controllers\Admin\ReviewImageAdminController;
 use App\Http\Controllers\Admin\ReviewModerationAdminController;
 use App\Http\Controllers\Admin\ReviewReplyAdminController;
@@ -153,6 +155,23 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::patch('/categories/{category}/toggle-active', [CategoryAdminController::class, 'toggleActive'])
         ->name('categories.toggle-active');
     Route::resource('categories', CategoryAdminController::class);
+
+    Route::resource('properties', PropertyAdminController::class);
+    Route::post('/properties/{property}/restore', [PropertyAdminController::class, 'restore'])
+        ->name('properties.restore');
+
+    Route::get('/properties/{property}/options/create', [PropertyOptionAdminController::class, 'create'])
+        ->name('properties.options.create');
+    Route::post('/properties/{property}/options', [PropertyOptionAdminController::class, 'store'])
+        ->name('properties.options.store');
+    Route::get('/properties/{property}/options/{option}/edit', [PropertyOptionAdminController::class, 'edit'])
+        ->name('properties.options.edit');
+    Route::put('/properties/{property}/options/{option}', [PropertyOptionAdminController::class, 'update'])
+        ->name('properties.options.update');
+    Route::delete('/properties/{property}/options/{option}', [PropertyOptionAdminController::class, 'destroy'])
+        ->name('properties.options.destroy');
+    Route::post('/properties/{property}/options/{option}/restore', [PropertyOptionAdminController::class, 'restore'])
+        ->name('properties.options.restore');
 
     Route::resource('orders', OrderAdminController::class)->only(['index', 'show']);
     Route::patch('/orders/{order}/transition', [OrderAdminController::class, 'transition'])

@@ -73,6 +73,12 @@
                     <span class="menu-text">Категории</span>
                 </a>
 
+                <a href="{{ route('admin.properties.index') }}"
+                    class="menu-item {{ request()->routeIs('admin.properties.*') ? 'active' : '' }}">
+                    @include('admin.svg.folder')
+                    <span class="menu-text">Свойства</span>
+                </a>
+
                 <a href="{{ route('admin.orders.index') }}"
                     class="menu-item {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
                     @include('admin.svg.cart')
