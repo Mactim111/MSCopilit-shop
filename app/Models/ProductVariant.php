@@ -332,7 +332,7 @@ class ProductVariant extends Model
 
     public function scopeVisibleInCatalog($query)
     {
-        // Public product widgets must not expose variants from draft products or category branches.
+        // Публичные виджеты товаров не должны отображать варианты товаров, находящихся в черновике, или варианты из категориальных веток.
         return $query->where('product_variants.is_active', true)
             ->whereHas('product', function ($productQuery) {
                 $productQuery->where('products.is_active', true)
@@ -374,7 +374,7 @@ class ProductVariant extends Model
     }
 
     /**
-     * Whether this variant can be purchased with its current stock and parent status.
+     * Можно ли приобрести данный вариант с учетом его текущего состояния запасов и статуса родительского товара.
      */
     public function isSellable(): bool
     {

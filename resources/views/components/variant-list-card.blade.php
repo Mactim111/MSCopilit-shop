@@ -133,8 +133,8 @@
                     </button>
                 @elseif($inCart)
                     <a href="{{ route('cart.index') }}"
-                       class="block text-center bg-white border border-red-600 text-red-600 font-semibold py-2 rounded-lg text-[15px] transition-colors duration-300 cursor-pointer
-                       hover:bg-red-600 hover:text-white">
+                       class="block text-center bg-white border border-[#dc092e] text-[#dc092e] font-semibold py-2 rounded-lg text-[15px] transition-colors duration-300 cursor-pointer
+                       hover:bg-[#dc092e] hover:text-white">
                         В корзине
                     </a>
                 @else
@@ -144,7 +144,7 @@
                           hover:text-white"
                           class="js-cart-add-form">
                         @csrf
-                        <button class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-lg text-[15px] transition-colors duration-300 cursor-pointer">
+                        <button class="w-full bg-[#dc092e] hover:bg-[#a80723] text-white font-semibold py-2 rounded-lg text-[15px] transition-colors duration-300 cursor-pointer">
                             В корзину
                         </button>
                     </form>

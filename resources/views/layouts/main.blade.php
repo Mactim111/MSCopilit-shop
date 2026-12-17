@@ -57,7 +57,7 @@
                 <div data-flash-message
                      data-flash-type="{{ $isRemovalMessage ? 'removal' : $flashType }}"
                      class="pointer-events-auto relative p-3 pr-10 rounded text-center shadow-lg
-                            {{ $isRemovalMessage ? 'bg-red-100 text-red-700' : ($flashType === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700') }}
+                            {{ $isRemovalMessage ? 'bg-red-100 text-[#a80723]' : ($flashType === 'error' ? 'bg-red-100 text-[#a80723]' : 'bg-green-100 text-green-700') }}
                             transition-opacity duration-300">
                     <span>{{ $flashMessage }}</span>
                     @if($flashType === 'error' && session('error_link'))

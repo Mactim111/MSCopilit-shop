@@ -56,7 +56,7 @@
             </button>
         @elseif($inCart)
             <a href="{{ route('cart.index') }}"
-               class="flex h-[50px] w-full items-center justify-center text-[20px] rounded-lg border border-red-600 bg-white font-semibold text-red-600 hover:bg-red-600 hover:text-white
+               class="flex h-[50px] w-full items-center justify-center text-[20px] rounded-lg border border-[#dc092e] bg-white font-semibold text-[#dc092e] hover:bg-[#dc092e] hover:text-white
                transition-colors duration-300 cursor-pointer">
                 В корзине
             </a>
@@ -65,11 +65,11 @@
                 <form action="{{ route('cart.add', $variant) }}"
                     method="POST"
                     data-cart-url="{{ route('cart.index') }}"
-                    data-cart-link-class="flex items-center justify-center w-full h-[50px] bg-white border border-red-600 text-red-600 font-semibold rounded-lg hover:bg-red-600 hover:text-white text-[20px]"
+                    data-cart-link-class="flex items-center justify-center w-full h-[50px] bg-white border border-[#dc092e] text-[#dc092e] font-semibold rounded-lg hover:bg-[#dc092e] hover:text-white text-[20px]"
                     class="w-full js-cart-add-form">
                     @csrf
                     <button type="submit"
-                            class="h-[50px] w-full rounded-lg bg-red-600 text-[20px] font-semibold text-white hover:bg-red-700 transition-colors duration-300 cursor-pointer">
+                            class="h-[50px] w-full bg-[#dc092e] hover:bg-[#a80723] rounded-lg text-[20px] font-semibold text-white transition-colors duration-300 cursor-pointer">
                         В корзину
                     </button>
                 </form>

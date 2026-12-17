@@ -13,7 +13,7 @@
         <div class="flex items-center flex-1 gap-5">
 
             <button id="catalog-toggle"
-                    class="flex items-center gap-1 pl-2.5 pr-5 py-2 bg-red-600 hover:bg-red-700 transition-colors duration-300 cursor-pointer
+                    class="flex items-center gap-1 pl-2.5 pr-5 py-2 bg-[#dc092e] hover:bg-[#a80723] transition-colors duration-300 cursor-pointer
                     text-white rounded-[10px] w-[120px] h-[47px]">
 
                 <div class="relative w-8 h-8 shrink-0">

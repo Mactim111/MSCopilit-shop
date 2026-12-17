@@ -46,14 +46,14 @@
                     Популярные товары
                 </h2>
                 <div class="flex flex-col gap-3" data-search-products></div>
-                <a href="#"
-                        class="mt-4 ml-4 hidden w-fit items-center justify-center self-start rounded-[10px] bg-[#dc092e] px-6 py-[13px] text-[16px] font-semibold text-white transition-colors hover:bg-[#a80723]"
-                        data-search-all-results>
-                    Смотреть все результаты
-                </a>
+                
             </section>
         </div>
     </div>
-    <p class="hidden px-4 py-6 text-center text-[14px] text-[#dc092e]" role="alert"
-            data-search-error></p>
+    <a href="#"
+                        class="mb-4 ml-[320px] hidden w-fit items-center justify-center rounded-[10px] bg-[#dc092e] px-6 py-[13px] text-[16px] font-semibold text-white transition-colors hover:bg-[#a80723]"
+                        data-search-all-results>
+                    Смотреть все результаты
+                </a>
+    <p class="hidden px-4 py-6 text-center text-[14px] text-[#dc092e]" role="alert" data-search-error></p>
 </div>
