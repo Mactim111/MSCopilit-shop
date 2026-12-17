@@ -75,8 +75,14 @@
 
                 <a href="{{ route('admin.properties.index') }}"
                     class="menu-item {{ request()->routeIs('admin.properties.*') ? 'active' : '' }}">
-                    @include('admin.svg.folder')
+                    @include('admin.svg.properties')
                     <span class="menu-text">Свойства</span>
+                </a>
+
+                <a href="{{ route('admin.property-options.index') }}"
+                    class="menu-item {{ request()->routeIs('admin.property-options.*') ? 'active' : '' }}">
+                    @include('admin.svg.property-options')
+                    <span class="menu-text">Опции (значения) свойств</span>
                 </a>
 
                 <a href="{{ route('admin.orders.index') }}"
@@ -123,13 +129,45 @@
         <div id="admin-main" class="ml-64 flex min-w-0 flex-col transition-[margin] duration-300">
 
             <!-- HEADER -->
+            @php
+                $adminBackUrl = null;
+                $sectionBackUrl = trim((string) $__env->yieldContent('back-url'));
+                if ($sectionBackUrl !== '') {
+                    $adminBackUrl = $sectionBackUrl;
+                } else {
+                    $referrer = trim((string) request()->header('referer', ''));
+                    $currentHost = parse_url(url('/'), PHP_URL_HOST);
+                    $referrerHost = $referrer !== '' ? parse_url($referrer, PHP_URL_HOST) : null;
+                    $referrerPath = $referrer !== '' ? parse_url($referrer, PHP_URL_PATH) : null;
+
+                    if (
+                        $referrer !== ''
+                        && $referrerHost === $currentHost
+                        && str_starts_with((string) $referrerPath, '/admin/')
+                        && $referrer !== request()->fullUrl()
+                    ) {
+                        $adminBackUrl = $referrer;
+                    }
+                }
+            @endphp
             <header class="bg-gray-100 shadow px-6 py-4 flex items-center justify-between">
                 <h1 class="text-xl font-semibold text-gray-800">
                     @yield('header-title', 'Раздел')
                 </h1>
 
-                <!-- Аватар -->
-                <details class="relative">
+                <div class="flex items-center gap-4">
+                    @if($adminBackUrl)
+                        <a href="{{ $adminBackUrl }}"
+                           aria-label="Назад"
+                           title="Назад"
+                           class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#007eff] transition-colors hover:text-[#0064cc]"
+                           data-admin-back>
+                            @include('admin.svg.arrow-left')
+                        </a>
+                    @endif
+
+                    <!-- Аватар -->
+                    <details class="relative">
                     <summary class="list-none cursor-pointer flex items-center  [&::-webkit-details-marker]:hidden">
                         <img src="{{ auth()->user()->avatar_url }}" class="w-10 h-10 rounded-full object-cover border">
                     </summary>
@@ -156,6 +194,7 @@
 
                     </div>
                 </details>
+                </div>
 
             </header>
 

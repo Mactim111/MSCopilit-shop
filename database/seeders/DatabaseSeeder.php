@@ -119,6 +119,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call([
+            SeedAssetsSeeder::class,
             CategorySeeder::class,
             BrandSeeder::class,
             ProductSeeder::class,

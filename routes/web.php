@@ -173,6 +173,21 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/properties/{property}/options/{option}/restore', [PropertyOptionAdminController::class, 'restore'])
         ->name('properties.options.restore');
 
+    Route::get('/property-options', [PropertyOptionAdminController::class, 'index'])
+        ->name('property-options.index');
+    Route::get('/property-options/create', [PropertyOptionAdminController::class, 'mainCreate'])
+        ->name('property-options.create');
+    Route::post('/property-options', [PropertyOptionAdminController::class, 'mainStore'])
+        ->name('property-options.store');
+    Route::get('/property-options/{option}/edit', [PropertyOptionAdminController::class, 'mainEdit'])
+        ->name('property-options.edit');
+    Route::put('/property-options/{option}', [PropertyOptionAdminController::class, 'mainUpdate'])
+        ->name('property-options.update');
+    Route::delete('/property-options/{option}', [PropertyOptionAdminController::class, 'mainDestroy'])
+        ->name('property-options.destroy');
+    Route::post('/property-options/{option}/restore', [PropertyOptionAdminController::class, 'mainRestore'])
+        ->name('property-options.restore');
+
     Route::resource('orders', OrderAdminController::class)->only(['index', 'show']);
     Route::patch('/orders/{order}/transition', [OrderAdminController::class, 'transition'])
         ->name('orders.transition');

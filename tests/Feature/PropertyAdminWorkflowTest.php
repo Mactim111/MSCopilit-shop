@@ -172,6 +172,147 @@ class PropertyAdminWorkflowTest extends TestCase
             ->assertSessionHasErrors('slug');
     }
 
+    public function test_property_options_index_filters_by_property_and_search(): void
+    {
+        $property = Property::create([
+            'title' => 'Цвет корпуса',
+            'slug' => 'case-color-' . uniqid(),
+            'type' => 'checkbox',
+            'used_for_filters' => true,
+            'position_in_filters' => 1,
+            'step' => 1,
+            'digits' => 0,
+        ]);
+        $otherProperty = Property::create([
+            'title' => 'Объем памяти',
+            'slug' => 'memory-' . uniqid(),
+            'type' => 'checkbox',
+            'used_for_filters' => true,
+            'position_in_filters' => 2,
+            'step' => 1,
+            'digits' => 0,
+        ]);
+        PropertyOption::create([
+            'property_id' => $property->id,
+            'value' => 'Чёрный',
+            'slug' => 'chernyy-' . uniqid(),
+        ]);
+        PropertyOption::create([
+            'property_id' => $otherProperty->id,
+            'value' => '128 ГБ',
+            'slug' => 'memory-128-' . uniqid(),
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.property-options.index', [
+                'property' => $property->id,
+                'search' => 'Чёрный',
+            ]))
+            ->assertOk()
+            ->assertSee('Чёрный')
+            ->assertDontSee('128 ГБ');
+    }
+
+    public function test_admin_can_create_edit_and_restore_option_from_main_page(): void
+    {
+        $property = Property::create([
+            'title' => 'Цвет корпуса',
+            'slug' => 'case-color-' . uniqid(),
+            'type' => 'checkbox',
+            'used_for_filters' => true,
+            'position_in_filters' => 1,
+            'step' => 1,
+            'digits' => 0,
+        ]);
+        $otherProperty = Property::create([
+            'title' => 'Цвет экрана',
+            'slug' => 'screen-color-' . uniqid(),
+            'type' => 'checkbox',
+            'used_for_filters' => true,
+            'position_in_filters' => 2,
+            'step' => 1,
+            'digits' => 0,
+        ]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('admin.property-options.create'))
+            ->assertOk()
+            ->assertSee('Создать опцию свойства');
+
+        $this->actingAs($admin)
+            ->post(route('admin.property-options.store'), [
+                'property_id' => $property->id,
+                'value' => 'Белый',
+                'slug' => 'belyy',
+                'color_hex' => '#ffffff',
+            ])
+            ->assertRedirect(route('admin.property-options.index'))
+            ->assertSessionHas('success');
+
+        $option = PropertyOption::where('property_id', $property->id)
+            ->where('slug', 'belyy')
+            ->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('admin.property-options.edit', $option))
+            ->assertOk()
+            ->assertSee('Редактировать опцию свойства');
+
+        $this->actingAs($admin)
+            ->put(route('admin.property-options.update', $option), [
+                'property_id' => $otherProperty->id,
+                'value' => 'Светлый',
+                'slug' => 'svetlyy',
+                'numeric_value' => null,
+                'color_hex' => '#eeeeee',
+            ])
+            ->assertRedirect(route('admin.property-options.index'))
+            ->assertSessionHas('success');
+
+        $option = $option->fresh();
+        $this->assertSame($otherProperty->id, $option->property_id);
+        $this->assertSame('svetlyy', $option->slug);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.property-options.destroy', $option))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        $this->assertSoftDeleted('property_options', ['id' => $option->id]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.property-options.restore', $option->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        $this->assertNull($option->fresh()->deleted_at);
+    }
+
+    public function test_admin_layout_has_back_button_for_safe_admin_referrer(): void
+    {
+        $property = Property::create([
+            'title' => 'Цвет корпуса',
+            'slug' => 'case-color-' . uniqid(),
+            'type' => 'checkbox',
+            'used_for_filters' => true,
+            'position_in_filters' => 1,
+            'step' => 1,
+            'digits' => 0,
+        ]);
+
+        $this->actingAs($this->admin())
+            ->withHeader('referer', route('admin.properties.index'))
+            ->get(route('admin.properties.edit', $property))
+            ->assertOk()
+            ->assertSee('data-admin-back', false)
+            ->assertSee(route('admin.properties.index'), false);
+
+        $this->actingAs($this->admin())
+            ->withHeader('referer', 'https://external.example/page')
+            ->get(route('admin.properties.edit', $property))
+            ->assertOk()
+            ->assertDontSee('data-admin-back', false);
+    }
+
     private function admin(): User
     {
         $admin = User::factory()->create();
