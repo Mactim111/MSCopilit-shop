@@ -15,6 +15,13 @@ class PropertyOptionObserver
      */
     public function updated(PropertyOption $option): void
     {
+        // Защита: slug toggle-опции используется в коде (для фильтров), менять его нельзя.
+        if ($option->isDirty('slug')
+            && $option->property?->type === 'toggle'
+            && in_array($option->getOriginal('slug'), ['yes', 'no'], true)) {
+            throw new \DomainException('Slug опции toggle менять нельзя.');
+        }
+    
         if ($option->wasChanged(['slug', 'numeric_value', 'property_id'])) {
             $variantIds = $option->variants()
                 ->withTrashed()

@@ -56,6 +56,12 @@
                     <span class="menu-text">Главная</span>
                 </a>
 
+                <a href="#"
+                    class="menu-item">
+                    @include('admin.svg.brands')
+                    <span class="menu-text">Бренды</span>
+                </a>
+
                 <a href="{{ route('admin.products.index') }}"
                     class="menu-item {{ request()->routeIs('admin.products.*') ? 'active' : '' }}">
                     @include('admin.svg.package')
