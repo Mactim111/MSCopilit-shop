@@ -114,7 +114,10 @@ class SearchTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->get(route('home', ['search' => '  AMD   Ryzen  ']))
+            ->get(route('search.results', [
+                'search' => '  AMD   Ryzen  ',
+                'submitted' => 1,
+            ]))
             ->assertOk();
 
         $this->assertDatabaseHas('search_queries', [
@@ -135,16 +138,19 @@ class SearchTest extends TestCase
         $group = Category::create([
             'title' => 'Электроника',
             'slug' => 'electronics-' . uniqid(),
+            'is_active' => true,
         ]);
         $category = Category::create([
             'parent_id' => $group->id,
             'title' => 'Компьютеры',
             'slug' => 'computers-' . uniqid(),
+            'is_active' => true,
         ]);
         $subcategory = Category::create([
             'parent_id' => $category->id,
             'title' => 'Процессоры',
             'slug' => 'processors-' . uniqid(),
+            'is_active' => true,
         ]);
 
         return [$group, $category, $subcategory];

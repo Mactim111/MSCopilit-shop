@@ -94,15 +94,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const categoryIconTemplate = searchWindow?.querySelector('[data-search-category-icon-template]');
         let suggestionsRequest = null;
         let suggestionsTimer = null;
+        let searchWindowWasOpen = false;
+        let searchWasScrollLocked = false;
 
         if (searchContainer && searchForm && searchInput && searchWindow) {
             const positionSearchWindow = () => {
                 const containerRect = searchContainer.getBoundingClientRect();
+                const headerRect = document.querySelector('header')?.getBoundingClientRect();
                 const categorySlider = document.getElementById('category-slider-wrapper');
                 const categorySliderRect = categorySlider?.getBoundingClientRect();
-                const top = categorySliderRect
+                const headerBottom = headerRect?.bottom ?? 72;
+                const top = categorySliderRect && categorySliderRect.bottom > headerBottom
                     ? categorySliderRect.bottom + 10
-                    : 82;
+                    : headerBottom + 10;
 
                 searchWindow.style.left = `${containerRect.left}px`;
                 searchWindow.style.top = `${top}px`;
@@ -110,7 +114,15 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             const setSearchWindowVisibility = isVisible => {
-                if (isVisible) positionSearchWindow();
+                if (isVisible && !searchWindowWasOpen) {
+                    searchWasScrollLocked = document.body.classList.contains('overflow-hidden');
+                    document.body.classList.add('overflow-hidden');
+                    positionSearchWindow();
+                } else if (!isVisible && searchWindowWasOpen && !searchWasScrollLocked) {
+                    document.body.classList.remove('overflow-hidden');
+                }
+
+                searchWindowWasOpen = isVisible;
                 searchWindow.classList.toggle('hidden', !isVisible);
                 searchWindow.setAttribute('aria-hidden', isVisible ? 'false' : 'true');
                 searchInput.setAttribute('aria-expanded', isVisible ? 'true' : 'false');
@@ -186,6 +198,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 const categories = payload.categories || [];
                 const variants = payload.variants || [];
 
+                if (payload.is_search && variants.length === 0) {
+                    setSearchWindowVisibility(false);
+                    return;
+                }
+
+                if (payload.is_search && document.activeElement === searchInput) {
+                    setSearchWindowVisibility(true);
+                }
+
                 historySection?.classList.toggle('hidden', history.length === 0);
                 renderQueryList(historyList, history, query, historyIconTemplate);
 
@@ -221,6 +242,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (productsList) productsList.innerHTML = payload.html || '';
                 allResultsButton?.classList.toggle('hidden', !payload.is_search || variants.length === 0);
                 allResultsButton?.classList.toggle('flex', payload.is_search && variants.length > 0);
+                if (payload.results_url && allResultsButton) {
+                    allResultsButton.href = payload.results_url;
+                }
             };
 
             const loadSuggestions = () => {
@@ -293,6 +317,10 @@ document.addEventListener('DOMContentLoaded', () => {
             searchInput.addEventListener('input', () => {
                 searchClear?.classList.toggle('hidden', searchInput.value.length === 0);
                 scheduleSuggestions();
+
+                if (searchInput.value.trim() === '') {
+                    setSearchWindowVisibility(true);
+                }
             });
 
             searchClear?.addEventListener('click', () => {
@@ -328,8 +356,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
             });
 
-            allResultsButton?.addEventListener('click', event => event.preventDefault());
-
             document.addEventListener('click', event => {
                 if (!searchContainer.contains(event.target)) setSearchWindowVisibility(false);
             });
@@ -337,6 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (event.key === 'Escape') setSearchWindowVisibility(false);
             });
             window.addEventListener('resize', positionSearchWindow);
+            document.addEventListener('banner-top-hidden', positionSearchWindow);
             window.addEventListener('scroll', () => {
                 if (!searchWindow.classList.contains('hidden')) positionSearchWindow();
             }, {passive: true});
@@ -2913,7 +2940,10 @@ document.addEventListener('DOMContentLoaded', () => {
             closeModal();
             banner.style.transition = 'opacity 0.3s ease';
             banner.style.opacity = '0';
-            setTimeout(() => banner.remove(), 300);
+            setTimeout(() => {
+                banner.remove();
+                document.dispatchEvent(new CustomEvent('banner-top-hidden'));
+            }, 300);
             closeBtn.disabled = true;
         });
 

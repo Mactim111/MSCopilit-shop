@@ -32,10 +32,13 @@
         </div>
     </div>
 
-     {{-- Слайдер из заголовков популярных подкатегорий --}}
-    <div id="category-slider-wrapper" class="transition-transform duration-200">
-        <x-category-slider />
-    </div>
+    @hasSection('hide-category-slider')
+    @else
+        {{-- Слайдер из заголовков популярных подкатегорий --}}
+        <div id="category-slider-wrapper" class="transition-transform duration-200">
+            <x-category-slider />
+        </div>
+    @endif
 
     {{--
         Единая sticky-зона сообщений.

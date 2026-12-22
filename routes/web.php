@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Route;
 
 // Главная
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/search', [SearchController::class, 'index'])->name('search.results');
 Route::get('/search/suggestions', [SearchController::class, 'suggestions'])
     ->name('search.suggestions');
 
