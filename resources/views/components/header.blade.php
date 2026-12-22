@@ -32,11 +32,12 @@
 
             {{-- Поиск --}}
             <div class="relative flex-1" data-search-container>
-                <form method="GET" action="{{ route('home') }}"
+                <form method="GET" action="{{ route('search.results') }}"
                         class="flex h-[47px] items-center"
                         data-search-form
                         data-search-suggestions-url="{{ route('search.suggestions') }}"
                         data-search-history-clear-url="{{ auth()->check() ? route('search.history.clear') : '' }}">
+                    <input type="hidden" name="submitted" value="1">
                     <div class="relative h-full w-full">
                         <input type="text"
                             name="search"

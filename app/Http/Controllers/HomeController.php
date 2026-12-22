@@ -5,28 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\FrontendImage;
 use App\Models\ProductVariant;
-use App\Services\SearchService;
-use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index(Request $request, SearchService $searchService)
+    public function index()
     {
-        $search = trim((string) $request->query('search', ''));
-        if ($search !== '') {
-            $request->validate([
-                'search' => ['string', 'max:150'],
-            ]);
-            $searchService->recordQuery($search);
-        }
-
         $variantsQuery = ProductVariant::available()
             ->visibleInCatalog()
             ->where('product_variants.is_active', true)
             ->with(['product', 'images'])
-            ->when($search, function ($q) use ($search) {
-                $q->where('title', 'LIKE', "%{$search}%");
-            })
             ->limit(200); 
 
 

@@ -80,13 +80,13 @@
         {{-- Кнопка "Очистить фильтры" --}}
         <button id="clear-filters-bottom"
                 type="button"
-                class="w-[316px] h-[40px] border border-[#DC092E] text-[#DC092E] font-semibold rounded-lg">
+                class="w-[316px] h-[40px] border border-[#DC092E] text-[#DC092E] font-semibold rounded-[10px]">
             Очистить фильтры
         </button>
     @endif
 
     {{-- Кнопка "Все фильтры" --}}
-    <button class="w-[316px] h-[40px] bg-[#DC092E] hover:bg-red-700 text-white font-semibold rounded-lg">
+    <button class="w-[316px] h-[40px] bg-[#DC092E] hover:bg-red-700 text-white font-semibold rounded-[10px]">
         Все фильтры
     </button>
 

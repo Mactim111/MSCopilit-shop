@@ -15,7 +15,7 @@ class SearchService
     public function suggestions(string $query): array
     {
         $query = trim($query);
-        $normalizedQuery = $this->normalize($query);
+        $normalizedQuery = $this->normalizeQuery($query);
         $history = $this->history($normalizedQuery);
         $frequent = $this->frequentQueries();
 
@@ -49,7 +49,7 @@ class SearchService
 
     public function recordQuery(string $query): void
     {
-        $normalizedQuery = $this->normalize($query);
+        $normalizedQuery = $this->normalizeQuery($query);
         if ($normalizedQuery === '') {
             return;
         }
@@ -71,7 +71,7 @@ class SearchService
         SearchQuery::query()->where('user_id', $userId)->delete();
     }
 
-    private function normalize(string $query): string
+    public function normalizeQuery(string $query): string
     {
         $normalized = preg_replace('/\s+/u', ' ', trim($query)) ?? '';
 
@@ -129,24 +129,26 @@ class SearchService
     {
         return [
             'query' => $query,
-            'url' => route('home', ['search' => $query]),
+            'url' => route('search.results', ['search' => $query, 'submitted' => 1]),
         ];
     }
 
-    private function matchingVariants(string $normalizedQuery, int $limit): Collection
+    public function matchingVariants(string $normalizedQuery, ?int $limit = null): Collection
     {
         $escapedQuery = $this->escapeLike($normalizedQuery);
         $titlePattern = '%' . $escapedQuery . '%';
 
-        return ProductVariant::query()
+        $query = ProductVariant::query()
             ->available()
-            ->where('product_variants.is_active', true)
-            ->whereHas('product', fn (Builder $query) => $query->where('is_active', true))
+            ->visibleInCatalog()
             ->with([
                 'product.category.parent.parent',
                 'product.categories.parent.parent',
+                'product.brand',
                 'images',
+                'labels',
             ])
+            ->withFavoriteState()
             ->select('product_variants.*')
             ->selectRaw(
                 "CASE
@@ -161,10 +163,15 @@ class SearchService
                 $query->whereRaw("LOWER(product_variants.title) LIKE ? ESCAPE '\\\\'", [$titlePattern])
                     ->orWhereRaw("LOWER(product_variants.excerpt) LIKE ? ESCAPE '\\\\'", [$titlePattern]);
             })
-            ->orderByDesc('search_relevance')
+            ->orderByDesc('search_relevance');
+
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query
             ->orderBy('product_variants.position')
             ->orderBy('product_variants.id')
-            ->limit($limit)
             ->get();
     }
 
@@ -233,8 +240,12 @@ class SearchService
             ->all();
     }
 
-    private function popularVariants(): Collection
+    public function popularVariants(int $limit = 3): Collection
     {
+        if ($limit <= 0) {
+            return collect();
+        }
+
         $soldVariants = OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->where('orders.status', Order::STATUS_COMPLETED)
@@ -250,9 +261,9 @@ class SearchService
 
         $variants = ProductVariant::query()
             ->available()
-            ->where('product_variants.is_active', true)
-            ->whereHas('product', fn (Builder $query) => $query->where('is_active', true))
-            ->with(['product', 'images'])
+            ->visibleInCatalog()
+            ->with(['product', 'images', 'labels'])
+            ->withFavoriteState()
             ->whereIn('product_variants.id', $soldIds)
             ->get();
 
@@ -261,19 +272,19 @@ class SearchService
         if ($variants->count() < 3) {
             $fallback = ProductVariant::query()
                 ->available()
-                ->where('product_variants.is_active', true)
-                ->whereHas('product', fn (Builder $query) => $query->where('is_active', true))
-                ->with(['product', 'images'])
+                ->visibleInCatalog()
+                ->with(['product', 'images', 'labels'])
+                ->withFavoriteState()
                 ->whereNotIn('product_variants.id', $soldIds)
                 ->orderBy('product_variants.position')
                 ->orderBy('product_variants.id')
-                ->limit(3 - $variants->count())
+                ->limit($limit - $variants->count())
                 ->get();
 
             $variants = $variants->concat($fallback);
         }
 
-        return $variants->take(3)->values();
+        return $variants->take($limit)->values();
     }
 
     private function variantPayload(ProductVariant $variant): array

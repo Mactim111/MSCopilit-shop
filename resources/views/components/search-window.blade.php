@@ -50,7 +50,7 @@
             </section>
         </div>
     </div>
-    <a href="#"
+    <a href="{{ route('search.results') }}"
                         class="mb-4 ml-[320px] hidden w-fit items-center justify-center rounded-[10px] bg-[#dc092e] px-6 py-[13px] text-[16px] font-semibold text-white transition-colors hover:bg-[#a80723]"
                         data-search-all-results>
                     Смотреть все результаты
