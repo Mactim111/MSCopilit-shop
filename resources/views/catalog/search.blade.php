@@ -28,7 +28,7 @@
     <div class="digi-main mt-5">
         <div class="digi-wrapper">
             <div class="digi-main-wrapper max-w-[1500px] flex">
-                <div class=""w-full max-w-[348px] pr-6">
+                <div class="w-full max-w-[348px] pr-6">
                     <div class="digi-facets flex flex-col">
                             <div>
                                 <ul>
