@@ -1,0 +1,39 @@
+# Project Stack & Environment
+- OS: Windows (PowerShell / cmd). Используй кроссплатформенные команды или синтаксис Windows, без bash-утилит вроде `grep`, `sed`, `rm -rf`.
+- Backend: PHP 8.3.2 (ZTS x64), Laravel Framework 12.58.0.
+- Frontend: Blade, Tailwind CSS v4.2.4, Vanilla JS (ES modules), Alpine.js. Без jQuery, React, Vue и сторонних UI-библиотек.
+- Build: Node.js v24.9.0, npm 11.6.0, Vite v6.4.2 (`@vite(['resources/css/app.css', 'resources/js/app.js'])`, плагин `@tailwindcss/vite`).
+- Testing: PHPUnit (классические классы `extends TestCase` в `tests/Unit` и `tests/Feature`). Без Pest.
+
+# PHP 8.3 & Laravel 12 Conventions
+- В каждом новом PHP-файле указывай `declare(strict_types=1);`.
+- Используй явную типизацию параметров, возвращаемых значений и типизированные константы классов (PHP 8.3).
+- Придерживайся структуры Laravel 12: middleware, исключения и маршруты настраиваются в `bootstrap/app.php` и `routes/`, не создавай и не ищи `app/Http/Kernel.php` или `app/Exceptions/Handler.php`.
+- В моделях Eloquent описывай приведение типов через метод `protected function casts(): array`, а не через свойство `$casts`.
+- Валидацию выноси в отдельные классы `FormRequest` (`php artisan make:request`). Не валидируй сложные запросы напрямую в контроллере.
+- Для повторяющейся или многошаговой бизнес-логики создавай компактные Action/Service-классы, не раздувай контроллеры.
+- Избегай N+1: используй жадную загрузку (`with()`), именованные маршруты (`route(...)`) и встроенные хелперы Laravel 12.
+
+# Blade, Tailwind CSS v4, Vanilla JS & Alpine.js
+- Используй синтаксис Tailwind CSS v4: подключение через `@import "tailwindcss";` в `resources/css/app.css`, кастомные токены — через `@theme { ... }`. Не создавай `tailwind.config.js`, `postcss.config.js` и не пиши `@tailwind base/components/utilities`.
+- Стилизацию пиши утилитарными классами Tailwind CSS v4 (учитывай актуальные имена утилит v4, например `shadow-xs`, `ring-3`, `outline-hidden`). Не добавляй inline-атрибуты `style="..."` без необходимости.
+- Интерактивность интерфейса реализуй через директивы Alpine.js (`x-data`, `x-show`, `x-on` / `@click`, `x-model`, `x-bind`). Крупную логику выноси в `Alpine.data(...)` внутри JS-модулей в `resources/js/`.
+- Асинхронные запросы делай через нативный `fetch` с заголовками `Accept: application/json` и `X-CSRF-TOKEN` (из `<meta name="csrf-token">`).
+- Не используй устаревший Laravel Mix (`webpack.mix.js`, `mix()`).
+
+# PHPUnit & CLI Commands
+- Пиши тесты строго на классическом PHPUnit: `namespace Tests\Unit;` или `namespace Tests\Feature;`, классы `final class SomethingTest extends TestCase` с методами `public function test_...(): void` (или атрибутом `#[Test]`). Не используй функции Pest (`test()`, `it()`, `expect()`).
+- Юнит-тесты размещай в `tests/Unit` (namespace `Tests\Unit`), функциональные тесты HTTP/БД — в `tests/Feature` (namespace `Tests\Feature`).
+- Именуй тестовые методы с префиксом `test_` (например, `public function test_it_filters_orders_by_status(): void`) вместо устаревших docblock-аннотаций `/** @test */`.
+- Запускай тесты точечно для изменённой фичи через `php artisan test --filter=НазваниеТеста`, а не прогоняй весь набор без необходимости.
+- Для Feature-тестов, затрагивающих БД, используй трейт `Illuminate\Foundation\Testing\RefreshDatabase`.
+- Запускай тесты точечно: `php artisan test --filter=ИмяКлассаИлиМетода`.
+- Форматирование проверяй только по изменённым файлам: `./vendor/bin/pint путь/к/файлу.php`.
+- Сборку фронтенда проверяй командой `npm run build` (не запускай долгий `npm run dev` в терминале агента, чтобы процесс не завис в ожидании).
+
+# Agent Workflow & Guardrails
+- Перед редактированием существующего файла прочитай его целиком.
+- Меняй только строки, относящиеся к текущей задаче; не переформатировать и не переписывай соседние методы.
+- Не редактируй `.env`, `composer.lock`, `package-lock.json` и содержимое `vendor/` или `node_modules/`.
+- Если правка файла или команда в терминале завершилась ошибкой два раза подряд — остановись, покажи точную ошибку и предложи решение вместо третьей попытки наугад.
+- Отвечай кратко и по делу на русском языке; имена классов, методов, маршрутов и ключей оставляй в оригинале.
