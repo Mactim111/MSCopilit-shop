@@ -36,13 +36,17 @@
                         class="flex h-[47px] items-center"
                         data-search-form
                         data-search-suggestions-url="{{ route('search.suggestions') }}"
-                        data-search-history-clear-url="{{ auth()->check() ? route('search.history.clear') : '' }}">
+                        data-search-history-clear-url="{{ auth()->check() ? route('search.history.clear') : '' }}"
+                        data-search-from="{{ $searchFrom ?? '' }}"
+                        data-search-home-url="{{ route('home') }}">
                     <input type="hidden" name="submitted" value="1">
+                    <input type="hidden" name="from" value="{{ $searchFrom ?? '' }}">
                     <div class="relative h-full w-full">
                         <input type="text"
                             name="search"
                             value="{{ request('search') }}"
                             maxlength="150"
+                            {{-- required --}}
                             placeholder="Поиск товаров..."
                             autocomplete="off"
                             aria-controls="search-window"

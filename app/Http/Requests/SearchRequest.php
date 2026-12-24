@@ -14,7 +14,8 @@ class SearchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'search' => ['nullable', 'string', 'max:150'],
+            'search' => ['required', 'string', 'max:150'],
+            'from' => ['nullable', 'string', 'max:2048'],
             'group' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:255'],
             'subcategory' => ['nullable', 'string', 'max:255'],
@@ -34,7 +35,7 @@ class SearchRequest extends FormRequest
     public function searchFilters(): array
     {
         $filters = $this->validated();
-        unset($filters['search'], $filters['submitted']);
+        unset($filters['search'], $filters['submitted'], $filters['from']);
 
         $filters['brand'] = array_values(array_filter(
             $filters['brand'] ?? [],

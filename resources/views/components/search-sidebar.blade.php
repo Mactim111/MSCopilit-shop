@@ -41,8 +41,8 @@
     <nav class="mb-4">
         @if($selectedGroup)
             <a href="{{ $allCategoriesUrl }}"
-               class="flex items-center gap-2 py-2 pl-6 text-[16px] text-[#231f20] transition-colors hover:text-[#dc092e]">
-                @include('products.icons.chevron-left-thin')
+               class="flex relative items-center gap-2 py-2 pl-6 pr-4 text-[16px] text-[#231f20] transition-colors hover:text-[#dc092e]">
+                <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[#8c8c8c] items-center justify-center">@include('products.icons.chevron-left')</span>
                 <span>Во всех категориях</span>
             </a>
         @endif
@@ -50,13 +50,13 @@
         @if($selectedGroup)
             @if($selectedCategory)
                 <a href="{{ $groupUrl }}"
-                   class="flex items-center gap-2 py-2 pl-6 text-[16px] text-[#231f20] transition-colors hover:text-[#dc092e]">
-                    @include('products.icons.chevron-left-thin')
+                   class="flex relative items-center gap-2 py-2 pl-6 pr-4 text-[16px] text-[#231f20] transition-colors hover:text-[#dc092e]">
+                    <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[#8c8c8c] items-center justify-center">@include('products.icons.chevron-left')</span>
                     <span class="min-w-0 flex-1 truncate">{{ $selectedGroup->title }}</span>
                     <span class="text-[13px] text-[#8c8c8c]">{{ $scopeCount }}</span>
                 </a>
             @else
-                <div class="flex items-center justify-between rounded-[10px] bg-[#f6f6f6] px-6 py-2 text-[16px] text-[#231f20]">
+                <div class="flex items-center justify-between rounded-[10px] bg-[#f6f6f6] pl-6 pr-4 py-2 text-[16px] text-[#231f20]">
                     <span class="min-w-0 truncate">{{ $selectedGroup->title }}</span>
                     <span class="text-[13px] text-[#8c8c8c]">{{ $scopeCount }}</span>
                 </div>
@@ -66,13 +66,13 @@
         @if($selectedCategory)
             @if($selectedSubcategory)
                 <a href="{{ $categoryUrl }}"
-                   class="flex items-center gap-2 py-2 pl-6 text-[16px] text-[#231f20] transition-colors hover:text-[#dc092e]">
-                    @include('products.icons.chevron-left-thin')
+                   class="flex relative items-center gap-2 py-2 pl-6 pr-4 text-[16px] text-[#231f20] transition-colors hover:text-[#dc092e]">
+                    <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[#8c8c8c] items-center justify-center">@include('products.icons.chevron-left')</span>
                     <span class="min-w-0 flex-1 truncate">{{ $selectedCategory->title }}</span>
                     <span class="text-[13px] text-[#8c8c8c]">{{ $scopeCount }}</span>
                 </a>
             @else
-                <div class="flex items-center justify-between rounded-[10px] bg-[#f6f6f6] px-6 py-2 text-[16px] text-[#231f20]">
+                <div class="flex items-center justify-between rounded-[10px] bg-[#f6f6f6] pl-6 pr-4 py-2 text-[16px] text-[#231f20]">
                     <span class="min-w-0 truncate">{{ $selectedCategory->title }}</span>
                     <span class="text-[13px] text-[#8c8c8c]">{{ $scopeCount }}</span>
                 </div>
@@ -80,7 +80,7 @@
         @endif
 
         @if($selectedSubcategory)
-            <div class="flex items-center justify-between rounded-[10px] bg-[#f6f6f6] px-6 py-2 text-[16px] text-[#231f20]">
+            <div class="flex items-center justify-between rounded-[10px] bg-[#f6f6f6] pl-6 pr-4 py-2 text-[16px] text-[#231f20]">
                 <span class="min-w-0 truncate">{{ $selectedSubcategory->title }}</span>
                 <span class="text-[13px] text-[#8c8c8c]">{{ $scopeCount }}</span>
             </div>
@@ -159,13 +159,13 @@
                 <input type="text"
                        placeholder="Поиск"
                        autocomplete="off"
-                       class="h-[40px] w-full rounded-[10px] border border-[#b2b1b1] pl-9 pr-9 text-[15px] text-[#231f20] outline-none focus:border-[#231f20]"
+                       class="h-12 w-full rounded-[10px] border border-[#b2b1b1] pl-9 pr-9 text-[15px] text-[#231f20] outline-none focus:border-[#231f20]"
                        data-search-brand-search>
                 <button type="button"
-                        class="absolute right-3 top-1/2 hidden -translate-y-1/2 text-[#b2b1b1] hover:text-[#231f20]"
+                        class="absolute right-3 top-1/2 hidden -translate-y-1/2 text-[#b2b1b1] hover:text-[#231f20] justify-center w-[14px] h-[14px]"
                         aria-label="Очистить поиск бренда"
                         data-search-brand-clear>
-                    &times;
+                    @include('products.icons.close-icon')
                 </button>
             </div>
 

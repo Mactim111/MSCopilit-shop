@@ -153,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 while (matchAt !== -1) {
                     element.append(document.createTextNode(text.slice(from, matchAt)));
                     const match = document.createElement('strong');
-                    match.className = 'font-semibold';
+                    match.className = 'font-bold';
                     match.textContent = text.slice(matchAt, matchAt + normalizedQuery.length);
                     element.append(match);
                     from = matchAt + normalizedQuery.length;
@@ -314,6 +314,19 @@ document.addEventListener('DOMContentLoaded', () => {
             searchInput.addEventListener('focus', () => {
                 openSearchWindow();
             });
+            searchForm.addEventListener('submit', event => {
+                const query = searchInput.value.trim();
+                if (query === '') {
+                    event.preventDefault();
+                    searchInput.focus();
+                    return;
+                }
+
+                const sourceInput = searchForm.querySelector('input[name="from"]');
+                if (sourceInput && sourceInput.value === '') {
+                    sourceInput.value = window.location.href;
+                }
+            });
             searchInput.addEventListener('input', () => {
                 searchClear?.classList.toggle('hidden', searchInput.value.length === 0);
                 scheduleSuggestions();
@@ -324,6 +337,12 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             searchClear?.addEventListener('click', () => {
+                const sourceUrl = searchForm.dataset.searchFrom;
+                if (sourceUrl && window.location.pathname === '/search') {
+                    window.location.assign(sourceUrl);
+                    return;
+                }
+
                 searchInput.value = '';
                 searchClear.classList.add('hidden');
                 searchInput.dispatchEvent(new Event('input', {bubbles: true}));

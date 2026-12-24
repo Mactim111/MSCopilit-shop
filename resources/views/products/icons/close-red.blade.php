@@ -3,7 +3,7 @@
      class="w-[12px] h-[12px]"
      fill="none"
      stroke="currentColor"
-     stroke-width="2"
+     stroke-width="1.5"
      stroke-linecap="round">
     <path d="M2 2 L10 10 M10 2 L2 10" />
 </svg>

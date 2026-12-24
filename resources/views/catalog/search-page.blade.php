@@ -23,7 +23,7 @@
             </div>
 
             <h2 class="mb-5 text-left text-[34px] font-bold text-[#231f20]">Популярные товары</h2>
-            <div class="grid grid-cols-4 gap-[17px]">
+            <div class="grid grid-cols-4 gap-6">
                 @foreach($popularVariants as $variant)
                     <x-search-variant-card
                         :variant="$variant"
@@ -55,22 +55,21 @@
                 <div class="col-span-4">
                     <div class="mb-[14px] flex items-center justify-between">
                         @if($selectedTagLabel)
-                            <div class="flex items-center rounded-[10px] border border-[#bdbbbc] px-3 py-2 text-[15px] text-[#231f20]">
-                                <span>{{ $selectedTagLabel }}</span>
+                            <div class="flex items-center rounded border px-2 py-[5px] text-[14px] text-[#231f20]">
+                                <span>Категория: {{ $selectedTagLabel }}</span>
                                 <a href="{{ $selectedTagUrl }}"
-                                   class="ml-2 text-[#dc092e] hover:text-[#a80723]"
-                                   aria-label="Сбросить выбор категории">
-                                    &times;
+                                    class="ml-2 text-[#dc092e] hover:text-[#a80723] flex items-center justify-center w-[16px] h-[16px]"
+                                    aria-label="Сбросить выбор категории">
+                                    @include('products.icons.close-red')
                                 </a>
                             </div>
+                            <x-search-sorting :sort="$sort" />
                         @else
-                            <span></span>
+                            <x-search-sorting :sort="$sort" />
                         @endif
-
-                        <x-search-sorting :sort="$sort" />
                     </div>
 
-                    <div class="grid grid-cols-4 gap-[17px]">
+                    <div class="grid grid-cols-4 gap-6">
                         @foreach($searchVariants as $variant)
                             <x-search-variant-card
                                 :variant="$variant"

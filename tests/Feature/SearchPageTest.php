@@ -200,6 +200,30 @@ class SearchPageTest extends TestCase
             );
     }
 
+    public function test_search_page_keeps_only_a_local_source_url(): void
+    {
+        $this->get(route('search.results', [
+            'search' => 'apple',
+            'from' => 'https://mscopilit-shop/catalog',
+        ]))
+            ->assertOk()
+            ->assertViewHas('searchFrom', 'https://mscopilit-shop/catalog');
+
+        $this->get(route('search.results', [
+            'search' => 'apple',
+            'from' => 'https://example.com/catalog',
+        ]))
+            ->assertOk()
+            ->assertViewHas('searchFrom', null);
+    }
+
+    public function test_empty_search_request_is_rejected_by_the_server(): void
+    {
+        $this->get(route('search.results', ['search' => '']))
+            ->assertRedirect()
+            ->assertSessionHasErrors('search');
+    }
+
     private function createCategoryHierarchy(string $suffix): array
     {
         $group = Category::create([

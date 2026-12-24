@@ -17,15 +17,16 @@ class SearchController extends Controller
         SearchService $searchService
     ): View {
         $query = trim((string) ($request->validated()['search'] ?? ''));
+        $searchFrom = $this->localSearchFrom($request);
 
         if ($request->boolean('submitted') && $query !== '') {
             $searchService->recordQuery($query);
         }
 
-        return view(
-            'catalog.search-page',
-            $searchPageService->pageData($query, $request->searchFilters())
-        );
+        return view('catalog.search-page', array_merge(
+            $searchPageService->pageData($query, $request->searchFilters()),
+            ['searchFrom' => $searchFrom]
+        ));
     }
 
     public function suggestions(Request $request, SearchService $searchService): JsonResponse
@@ -52,5 +53,25 @@ class SearchController extends Controller
         $searchService->clearHistory();
 
         return response()->json(['cleared' => true]);
+    }
+
+    private function localSearchFrom(SearchRequest $request): ?string
+    {
+        $from = trim((string) ($request->validated()['from'] ?? ''));
+        if ($from === '') {
+            return null;
+        }
+
+        $parts = parse_url($from);
+        if (!is_array($parts) || !isset($parts['path']) || !str_starts_with($parts['path'], '/')) {
+            return null;
+        }
+
+        $host = $parts['host'] ?? null;
+        if ($host !== null && strcasecmp($host, $request->getHost()) !== 0) {
+            return null;
+        }
+
+        return $from;
     }
 }
